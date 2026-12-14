@@ -199,6 +199,9 @@ def main() -> int:
     ap.add_argument("--exe", required=True, type=Path)
     ap.add_argument("--installer", type=Path)
     ap.add_argument("--sha256sums", type=Path)
+    ap.add_argument("--extension-zip", type=Path,
+                    help="released extension zip to embed verbatim "
+                         "(so its hash matches SHA256SUMS)")
     ap.add_argument("--out-dir", type=Path, default=ROOT)
     args = ap.parse_args()
 
@@ -228,8 +231,10 @@ def main() -> int:
                 if p.is_file():
                     ez.write(p, p.relative_to(ext_dir).as_posix())
         ext_zip_name = f"PersonalMarkdownLibrary-Extension-v{version}.zip"
-        z.writestr(f"{folder}/{ext_zip_name}", ext_buf.getvalue())
-        (args.out_dir / ext_zip_name).write_bytes(ext_buf.getvalue())
+        ext_bytes = (args.extension_zip.read_bytes()
+                     if args.extension_zip else ext_buf.getvalue())
+        z.writestr(f"{folder}/{ext_zip_name}", ext_bytes)
+        (args.out_dir / ext_zip_name).write_bytes(ext_bytes)
         for p in sorted(ext_dir.rglob("*")):
             if p.is_file():
                 z.write(p, f"{folder}/browser-extension/{p.relative_to(ext_dir).as_posix()}")
