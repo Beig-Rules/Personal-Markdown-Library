@@ -315,6 +315,11 @@ def test_every_state_changing_route_requires_token(fresh):
         if not path.startswith("/api/v1"):
             continue
         for method in methods & {"POST", "PUT", "PATCH", "DELETE"}:
+            # Sole exception (v1.0.3): extension announce is status-only
+            # (no data read/write) from a content script that must never
+            # see the session token.
+            if path == "/api/v1/extension/announce":
+                continue
             url = path
             for part in path.split("/"):
                 if part.startswith("{"):

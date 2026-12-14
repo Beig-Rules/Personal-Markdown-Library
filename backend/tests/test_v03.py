@@ -20,8 +20,10 @@ def _classify(client, doc_id, **values):
 # ---------- taxonomy ----------
 def test_taxonomy_seeded_with_counts(client):
     dims = client.get("/api/v1/taxonomy").json()["dimensions"]
+    # project/tags joined as taxonomy dimensions in v1.0.3 so every
+    # classification field is a dropdown.
     assert set(dims) == {"domain", "type", "purpose", "intent", "task",
-                         "tools", "platforms", "status"}
+                         "tools", "platforms", "status", "project", "tags"}
     assert any(t["value"] == "prompt" for t in dims["type"])
     assert any(t["value"] == "learn" for t in dims["intent"])
     docker = next(t for t in dims["tools"] if t["value"] == "docker")

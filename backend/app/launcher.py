@@ -14,6 +14,7 @@ import webbrowser
 from pathlib import Path
 
 from .config import APP_VERSION, DEFAULT_PORT, app_data_dir
+from . import extension as ext_mod
 from . import system_extras
 from .main import create_app
 
@@ -70,12 +71,28 @@ def main() -> int:
             sys.stderr = log
     lock_file = data_dir / "instance.json"
     no_browser = "--no-browser" in sys.argv or os.environ.get("PML_NO_BROWSER") == "1"
+    # --chrome (desktop shortcut): open the dashboard in the user's
+    # Chrome with the companion extension loaded.
+    want_chrome = "--chrome" in sys.argv
+    try:
+        ext_mod.prepare_extension(data_dir)
+    except Exception:
+        pass
+
+    def open_dashboard(url: str) -> None:
+        if want_chrome:
+            try:
+                ext_mod.launch_chrome_with_extension(data_dir, url)
+                return
+            except Exception as e:
+                print(f"Chrome activation failed ({e}); opening default browser.")
+        webbrowser.open(url)
 
     existing = _already_running(lock_file)
     if existing:
         port, running_version = existing
         if not no_browser:
-            webbrowser.open(_notice_url(port, running_version))
+            open_dashboard(_notice_url(port, running_version))
         if running_version and running_version != APP_VERSION:
             print(f"Personal Markdown Library {running_version} is already running at "
                   f"http://127.0.0.1:{port}/ — this {APP_VERSION} copy did not start a "
@@ -113,7 +130,7 @@ def main() -> int:
     print(f"Personal Markdown Library: {url}")
     print("Close from the dashboard or Ctrl+C. Closing the browser tab does not stop the app.")
     if not no_browser:
-        threading.Timer(1.2, lambda: webbrowser.open(url)).start()
+        threading.Timer(1.2, lambda: open_dashboard(url)).start()
     if os.environ.get("PML_NO_TRAY") != "1":
         tray = system_extras.start_tray(
             on_open=lambda: webbrowser.open(url),

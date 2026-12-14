@@ -50,6 +50,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
+Name: "chromeicon"; Description: "Desktop shortcut: open in Chrome with the Inject extension active"; GroupDescription: "{cm:AdditionalIcons}"
 Name: "autostart"; Description: "Start when I sign in to Windows"; GroupDescription: "Startup:"; Flags: unchecked
 
 [Files]
@@ -59,6 +60,12 @@ Source: "dist\PersonalMarkdownLibrary\*"; DestDir: "{app}"; Flags: ignoreversion
 Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\{#MyAppExeName}"
 Name: "{group}\{cm:UninstallProgram,{#MyAppName}}"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
+; One double-click day-to-day: app starts and opens the dashboard in
+; the user's Chrome with the companion extension loaded (--chrome).
+; Chrome cannot be silently permanently installed into from an exe;
+; this is the legitimate automatic route (no policy keys).
+Name: "{autodesktop}\{#MyAppName} — Chrome"; Filename: "{app}\{#MyAppExeName}"; Parameters: "--chrome"; IconFilename: "{app}\{#MyAppExeName}"; Tasks: chromeicon
+Name: "{group}\{#MyAppName} — Chrome"; Filename: "{app}\{#MyAppExeName}"; Parameters: "--chrome"; IconFilename: "{app}\{#MyAppExeName}"
 
 [Registry]
 ; Optional autostart, per-user Run key (same entry the in-app toggle manages)

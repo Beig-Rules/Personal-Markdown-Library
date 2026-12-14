@@ -115,6 +115,16 @@ def readme_start(version: str, exe_hash: str) -> str:
 8. این بسته کامل است: exe آماده، نصب‌کننده
    (PersonalMarkdownLibrary-Setup-{version}.exe) و پوشه‌ی source با
    سورس کامل، راهنمای کاربر و گزارش آدیت.
+9. اینجکت سند به تب مرورگر: در داشبورد سند را باز کنید، «اینجکت به
+   تب مرورگر» و دکمه‌ی «فعال‌سازی افزونه در کروم» را بزنید؛ کروم با
+   افزونه‌ی آماده باز می‌شود و میانبر دسکتاپ هم ساخته می‌شود تا
+   استفاده‌ی روزمره یک دوبارکلیک باشد. کروم اجازه نمی‌دهد برنامه‌ای
+   افزونه را بی‌سروصدا و دائمی نصب کند (آن روش فقط سازمانی است)؛
+   این نزدیک‌ترین راه خودکار و قانونی است. بعد «ساخت کد اینجکت» را
+   بزنید، کد را در افزونه بچسبانید و تب مقصد (آپلود فایل یا چت هوش
+   مصنوعی) را انتخاب کنید. سند هرگز خودکار ارسال نمی‌شود. راه
+   جایگزین دستی: chrome://extensions ← Developer mode ← Load
+   unpacked ← پوشه‌ی browser-extension داخل بسته.
 
 English:
 1. Double-click PersonalMarkdownLibrary.exe. No install, Python,
@@ -162,6 +172,17 @@ Updating to a new version:
 8. This is the complete bundle: ready exe, installer
    (PersonalMarkdownLibrary-Setup-{version}.exe), and source/ with
    the full source, user guides and audit report.
+9. Inject a document into a browser tab: open a document in the
+   dashboard, press "Inject into browser tab" and "Activate
+   extension in Chrome"; Chrome opens with the prepared extension
+   and a desktop shortcut is created, so day-to-day use is one
+   double-click. Chrome does not allow an app to silently install a
+   permanent extension (that route is enterprise-only); this is the
+   closest fully-automatic legitimate route. Then press "Create
+   inject code", paste the code into the extension and pick the
+   target tab (file upload or AI chat). The document is never
+   auto-sent. Manual fallback: chrome://extensions -> Developer
+   mode -> Load unpacked -> the browser-extension folder.
 """
 
 
@@ -188,6 +209,12 @@ def main() -> int:
         z.writestr(f"{folder}/README-START.txt", readme)
         if args.sha256sums:
             z.write(args.sha256sums, f"{folder}/SHA256SUMS.txt")
+        # Companion browser extension at the bundle top level so the
+        # user can Load-unpacked it straight from the extracted folder.
+        ext_dir = ROOT / "browser-extension"
+        for p in sorted(ext_dir.rglob("*")):
+            if p.is_file():
+                z.write(p, f"{folder}/browser-extension/{p.relative_to(ext_dir).as_posix()}")
         for rel in sources:
             z.write(ROOT / rel, f"{folder}/source/{rel.as_posix()}")
 

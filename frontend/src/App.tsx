@@ -3,7 +3,9 @@ import { api, post, put, del, uploadFiles, Doc, Library } from './api';
 import { friendlyError } from './errors';
 import { Icon, BrowseButton } from './icons';
 import { CreateDialog, MoveDialog, FrontmatterDialog, HistoryPanel, TrashPage, strings } from './manage';
-import { BrowsePage, ClassifyForm, SuggestionChips, SynonymsManager, TaxonomyManager, classifyStrings } from './classify';
+import { BrowsePage, ClassifyForm, SuggestionChips, SynonymsManager, TaxonomyManager, classifyStrings, valueLabel } from './classify';
+import { Dropdown } from './dropdown';
+import { ExtensionActivate, InjectPanel, injectStrings } from './inject';
 import { BackupPage, DiagnosticsPanel, FirstRunWizard, releaseStrings } from './release';
 const EditorPage = lazy(() => import('./editor').then((m) => ({ default: m.EditorPage })));
 
@@ -492,32 +494,39 @@ export default function App() {
                 </div>
               </div>
               <div className="filters">
-                <select value={intentOverride} onChange={(e) => {
-                  setIntentOverride(e.target.value); doSearch(query, filters, e.target.value);
-                }}>
-                  <option value="">{classifyStrings(lang).intentOverride}: {classifyStrings(lang).auto}</option>
-                  {Object.entries(t.intents).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-                </select>
-                {(['type', 'domain', 'status', 'purpose', 'tasks', 'intents', 'platforms', 'tools'] as const).map((key) => (
-                  <select key={key} value={filters[key] ?? ''} onChange={(e) => {
-                    const f = { ...filters, [key]: e.target.value }; setFilters(f); doSearch(query, f);
-                  }}>
-                    <option value="">{(classifyStrings(lang) as any)[key === 'tasks' ? 'task' : key === 'intents' ? 'intent' : key] ?? (t as any)[key]}: {t.all}</option>
-                    {filterValues[key].map((v) => <option key={v} value={v}>{v}</option>)}
-                  </select>
-                ))}
-                <select value={filters.language ?? ''} onChange={(e) => {
-                  const f = { ...filters, language: e.target.value }; setFilters(f); doSearch(query, f);
-                }}>
-                  <option value="">{t.lang}: {t.all}</option><option value="fa">فارسی</option>
-                  <option value="en">English</option><option value="mixed">Mixed</option>
-                </select>
-                <select value={filters.library_id ?? ''} onChange={(e) => {
-                  const f = { ...filters, library_id: e.target.value }; setFilters(f); doSearch(query, f);
-                }}>
-                  <option value="">{t.settings}: {t.all}</option>
-                  {libraries.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-                </select>
+                <Dropdown ariaLabel={classifyStrings(lang).intentOverride}
+                  value={intentOverride}
+                  placeholder={`${classifyStrings(lang).intentOverride}: ${classifyStrings(lang).auto}`}
+                  options={[{ value: '', label: `${classifyStrings(lang).intentOverride}: ${classifyStrings(lang).auto}` },
+                    ...Object.entries(t.intents).map(([k, v]) => ({ value: k, label: v }))]}
+                  onChange={(v) => { setIntentOverride(v); doSearch(query, filters, v); }} />
+                {(['type', 'domain', 'status', 'purpose', 'tasks', 'intents', 'platforms', 'tools'] as const).map((key) => {
+                  const lbl = (classifyStrings(lang) as any)[key === 'tasks' ? 'task' : key === 'intents' ? 'intent' : key] ?? (t as any)[key];
+                  return (
+                    <Dropdown key={key} ariaLabel={lbl} value={filters[key] ?? ''}
+                      placeholder={`${lbl}: ${t.all}`}
+                      options={[{ value: '', label: `${lbl}: ${t.all}` },
+                        ...filterValues[key].map((v) => ({ value: v, label: valueLabel(v, lang) }))]}
+                      onChange={(v) => {
+                        const f = { ...filters, [key]: v }; setFilters(f); doSearch(query, f);
+                      }} />
+                  );
+                })}
+                <Dropdown ariaLabel={t.lang} value={filters.language ?? ''}
+                  placeholder={`${t.lang}: ${t.all}`}
+                  options={[{ value: '', label: `${t.lang}: ${t.all}` },
+                    { value: 'fa', label: 'فارسی' }, { value: 'en', label: 'English' },
+                    { value: 'mixed', label: 'Mixed' }]}
+                  onChange={(v) => {
+                    const f = { ...filters, language: v }; setFilters(f); doSearch(query, f);
+                  }} />
+                <Dropdown ariaLabel={t.settings} value={filters.library_id ?? ''}
+                  placeholder={`${t.settings}: ${t.all}`}
+                  options={[{ value: '', label: `${t.settings}: ${t.all}` },
+                    ...libraries.map((l) => ({ value: l.id, label: l.name }))]}
+                  onChange={(v) => {
+                    const f = { ...filters, library_id: v }; setFilters(f); doSearch(query, f);
+                  }} />
               </div>
               {groups && groups.length > 0 && (
                 <div className="panel"><h3>{classifyStrings(lang).compareGroups}</h3>
@@ -834,6 +843,10 @@ function SettingsPage({ t, lang, libraries, refresh, say, setError, onResumeWiza
           catch (e: any) { setError(friendlyError(e, lang)); }
         }}><Icon name="refresh" size={16} />{releaseStrings(lang).resumeWizard}</button>
       </div>
+      <div className="panel">
+        <h3>{injectStrings(lang).title}</h3>
+        <ExtensionActivate lang={lang} say={say} setError={setError} />
+      </div>
       <DiagnosticsPanel lang={lang} say={say} setError={setError} />
       <TaxonomyManager lang={lang} say={say} setError={setError} />
       <SynonymsManager lang={lang} say={say} setError={setError} />
@@ -858,6 +871,7 @@ function SettingsPage({ t, lang, libraries, refresh, say, setError, onResumeWiza
 function DocumentPage({ doc, content, t, lang, query, libraries, onBack, onOpen, onFav, say, setError, onEdit, onChanged, onGone }: any) {
   const ms = strings(lang);
   const [moveOpen, setMoveOpen] = useState(false);
+  const [injectOpen, setInjectOpen] = useState(false);
   const [fmOpen, setFmOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const viewRef = useRef<HTMLDivElement>(null);
@@ -899,6 +913,8 @@ function DocumentPage({ doc, content, t, lang, query, libraries, onBack, onOpen,
         <button className={`star ${doc.favorite ? 'on' : ''}`} title={t.fav} aria-label={t.fav} aria-pressed={doc.favorite}
           onClick={() => onFav(doc)}>{doc.favorite ? '★' : '☆'}</button>
         <button className="btn" onClick={() => onEdit(doc)}>{ms.edit}</button>
+        <button className="btn" onClick={() => setInjectOpen(!injectOpen)}>
+          <Icon name="spark" size={16} />{injectStrings(lang).title}</button>
         <button className="chip" onClick={() => setMoveOpen(true)}><Icon name="move" size={15} />{ms.move}</button>
         <button className="chip" onClick={() => setFmOpen(true)}><Icon name="tag" size={15} />{ms.frontmatter}</button>
         <button className="chip" onClick={() => setHistoryOpen(!historyOpen)}><Icon name="clock" size={15} />{ms.history}</button>
@@ -918,6 +934,9 @@ function DocumentPage({ doc, content, t, lang, query, libraries, onBack, onOpen,
           catch (e: any) { setError(friendlyError(e, lang)); }
         }}><Icon name="trash" size={15} />{ms.toTrash}</button>
       </div>
+      {injectOpen && (
+        <InjectPanel doc={doc} markdown={content.markdown ?? ''} lang={lang}
+          say={say} setError={setError} />)}
       {moveOpen && (
         <MoveDialog doc={doc} lang={lang} libraries={libraries} say={say} setError={setError}
           onClose={() => setMoveOpen(false)} onDone={onChanged} />)}

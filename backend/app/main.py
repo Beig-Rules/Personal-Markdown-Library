@@ -18,7 +18,7 @@ from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from pydantic import BaseModel
 
-from .config import APP_VERSION, app_data_dir, frontend_dist
+from .config import APP_VERSION, app_data_dir, frontend_dist, resource_path
 from . import backup as backup_mod
 from . import diagnostics as diag
 from . import system_extras
@@ -28,6 +28,7 @@ from .render import render_markdown
 from .search import search as run_search
 from .search import suggestions as run_suggestions
 from . import classify as cls
+from . import extension as ext_mod
 from . import operations as ops
 from .operations import OpError
 from .store import EXTENSIONS, MAX_INDEX_BYTES, Store, is_within, now_iso
@@ -227,6 +228,18 @@ def create_app(data_dir: Path | None = None, port: int | None = None,
     app.state.shutdown_callback = None
     app.state.watcher = watcher
     app.state.backups = backups
+    # Short-lived inject codes (v1.0.3): code -> {doc_id, expires}.
+    # A code grants read access to ONE user-selected document for the
+    # companion browser extension; the main session token is never
+    # shared with the extension.
+    app.state.inject_tokens = {}
+    app.state.extension_seen = {"at": 0.0, "version": ""}
+    # Prepare the companion extension in app-data on launch so the
+    # one-click Chrome activation always points at a current copy.
+    try:
+        ext_mod.prepare_extension(data_dir)
+    except Exception:
+        pass
 
     def _default_library() -> dict:
         """The managed library behind one-action file adding.
@@ -269,7 +282,14 @@ def create_app(data_dir: Path | None = None, port: int | None = None,
         if bound and host_port and host_port != bound:
             return _forbidden("forbidden host port")
         origin = request.headers.get("origin")
-        if origin:
+        # Companion-extension inject fetch: the short-lived code in the
+        # path is the capability; only extension origins are allowed,
+        # and only for this read-only endpoint.
+        inject_fetch = (request.method == "GET"
+                        and request.url.path.startswith("/api/v1/inject/"))
+        ext_origin = bool(origin) and origin.startswith(
+            ("chrome-extension://", "moz-extension://"))
+        if origin and not (inject_fetch and ext_origin):
             ok = set()
             for h in ("127.0.0.1", "localhost"):
                 ok.add(f"http://{h}:{bound}" if bound else f"http://{h}")
@@ -277,7 +297,11 @@ def create_app(data_dir: Path | None = None, port: int | None = None,
                     ok.add(f"http://{h}:{host_port}")
             if origin not in ok:
                 return _forbidden("forbidden origin")
-        if request.method in STATE_CHANGING:
+        # Extension announce is status-only (no data read/write) and
+        # comes from a content script that must never see the token.
+        announce = (request.method == "POST"
+                    and request.url.path == "/api/v1/extension/announce")
+        if request.method in STATE_CHANGING and not announce:
             supplied = request.headers.get("x-pml-token", "")
             if not secrets.compare_digest(supplied.encode("utf-8", "replace"),
                                           app.state.token.encode()):
@@ -289,6 +313,8 @@ def create_app(data_dir: Path | None = None, port: int | None = None,
                 "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
                 f"script-src 'self' 'nonce-{request.state.csp_nonce}'; connect-src 'self'; "
                 "font-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'")
+        if inject_fetch and ext_origin:
+            response.headers["Access-Control-Allow-Origin"] = origin
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "no-referrer"
         response.headers["X-Frame-Options"] = "DENY"
@@ -605,6 +631,105 @@ def create_app(data_dir: Path | None = None, port: int | None = None,
         return {"document": doc, "markdown": text,
                 "html": render_markdown(parsed.body, doc_id)}
 
+    # ---------- inject into a browser tab (v1.0.3) ----------
+    INJECT_TTL = 600  # seconds
+
+    @app.post("/api/v1/documents/{doc_id}/inject-token")
+    def inject_token(doc_id: str):
+        """Dashboard-only (main token required): mint a short-lived
+        code the companion extension uses to fetch THIS document."""
+        import time as _time
+        doc = _doc_or_404(doc_id)
+        now = _time.time()
+        app.state.inject_tokens = {
+            c: v for c, v in app.state.inject_tokens.items()
+            if v["expires"] > now}
+        code = secrets.token_urlsafe(24)
+        app.state.inject_tokens[code] = {"doc_id": doc_id,
+                                         "expires": now + INJECT_TTL}
+        return {"code": code, "expires_in": INJECT_TTL,
+                "port": app.state.port, "title": doc["title"],
+                "filename": doc["filename"]}
+
+    @app.get("/api/v1/inject/{code}")
+    def inject_fetch(code: str):
+        """Extension fetch: code is the capability (see middleware).
+        Returns only the one document the user selected."""
+        import time as _time
+        entry = app.state.inject_tokens.get(code)
+        if not entry or entry["expires"] <= _time.time():
+            app.state.inject_tokens.pop(code, None)
+            raise HTTPException(404, "inject code expired or invalid")
+        doc = _doc_or_404(entry["doc_id"])
+        lib = store.get_library(doc["library_id"])
+        path = Path(lib["root_path"], doc["rel_path"])
+        if not is_within(Path(lib["root_path"]), path) or not path.is_file():
+            raise HTTPException(404, "file missing on disk")
+        with open(path, "rb") as fh:
+            text = fh.read(MAX_INDEX_BYTES).decode("utf-8-sig", errors="replace")
+        return {"title": doc["title"], "filename": doc["filename"],
+                "markdown": text}
+
+    @app.get("/api/v1/extension.zip")
+    def inject_extension_zip():
+        """Download the companion extension (load-unpacked) as a zip.
+        Contains only extension source — no user data."""
+        import io
+        import zipfile
+        from fastapi.responses import Response
+        ext_dir = resource_path("browser-extension")
+        if not (ext_dir / "manifest.json").exists():
+            raise HTTPException(404, "extension not bundled")
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+            for p in sorted(ext_dir.rglob("*")):
+                if p.is_file():
+                    z.write(p, f"browser-extension/{p.relative_to(ext_dir).as_posix()}")
+        return Response(buf.getvalue(), media_type="application/zip", headers={
+            "Content-Disposition":
+                'attachment; filename="personal-markdown-library-extension.zip"'})
+
+    @app.get("/api/v1/extension/status")
+    def extension_status():
+        import time as _time
+        ext = ext_mod.extension_target(data_dir)
+        chrome = ext_mod.find_chrome()
+        seen = app.state.extension_seen
+        return {
+            "prepared": (ext / "manifest.json").exists(),
+            "extension_path": str(ext),
+            "version": APP_VERSION,
+            "chrome_found": chrome is not None,
+            "chrome_path": str(chrome) if chrome else None,
+            "active": bool(seen["at"]) and _time.time() - seen["at"] < 3600,
+            "active_version": seen["version"] or None,
+        }
+
+    @app.post("/api/v1/extension/announce")
+    def extension_announce(body: dict | None = None):
+        """Content script on the dashboard origin announces the
+        companion extension is active in this browser."""
+        import time as _time
+        app.state.extension_seen = {
+            "at": _time.time(),
+            "version": str((body or {}).get("version") or "")[:20]}
+        return {"status": "ok"}
+
+    @app.post("/api/v1/extension/activate")
+    def extension_activate():
+        """One-click activation: launch the user's Chrome with the
+        prepared extension loaded, opening the dashboard, and drop a
+        desktop shortcut for day-to-day use. Chrome cannot be silently
+        permanently installed into from an exe (see extension.py)."""
+        url = f"http://127.0.0.1:{app.state.port}/"
+        try:
+            result = ext_mod.launch_chrome_with_extension(data_dir, url)
+        except FileNotFoundError as e:
+            raise HTTPException(404, str(e))
+        shortcut = ext_mod.create_desktop_shortcut(data_dir, url)
+        result["shortcut"] = str(shortcut) if shortcut else None
+        return result
+
     @app.get("/api/v1/documents/{doc_id}/asset")
     def asset(doc_id: str, path: str):
         doc = _doc_or_404(doc_id)
@@ -796,7 +921,10 @@ def create_app(data_dir: Path | None = None, port: int | None = None,
     @app.post("/api/v1/documents/{doc_id}/classify")
     def classify(doc_id: str, body: ClassifyIn):
         _doc_or_404(doc_id)
-        return cls.apply_classification(store, doc_id, body.model_dump())
+        try:
+            return cls.apply_classification(store, doc_id, body.model_dump())
+        except ValueError as e:
+            raise HTTPException(400, str(e))
 
     # ---------- v0.3 taxonomy / synonyms / suggestions / browse ----------
     def _cls_op(fn, *args, **kwargs):

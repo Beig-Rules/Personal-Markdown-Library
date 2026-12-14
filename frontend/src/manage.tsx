@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, post, Doc, Library } from './api';
 import { friendlyError } from './errors';
 import { Icon, BrowseButton, relativeToLibrary } from './icons';
+import { Dropdown } from './dropdown';
 
 export type Lang = 'fa' | 'en';
 
@@ -85,9 +86,9 @@ export function CreateDialog({ lang, libraries, onClose, onCreated, setError }: 
       <p className="panel-sub">{s.createGuide}</p>
       {libraries.length > 0 && (<>
         <label className="fl">{s.library}</label>
-        <select value={libraryId} onChange={(e) => setLibraryId(e.target.value)}>
-          {libraries.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-        </select>
+        <Dropdown ariaLabel={s.library} value={libraryId}
+          options={libraries.map((l) => ({ value: l.id, label: l.name }))}
+          onChange={setLibraryId} />
       </>)}
       <label className="fl">{s.folder}</label>
       <div className="path-row">
@@ -105,10 +106,10 @@ export function CreateDialog({ lang, libraries, onClose, onCreated, setError }: 
       <label className="fl">{s.title}</label>
       <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} />
       <label className="fl">{s.template}</label>
-      <select value={template} onChange={(e) => setTemplate(e.target.value)}>
-        <option value="frontmatter">{s.tplFm}</option>
-        <option value="blank">{s.tplBlank}</option>
-      </select>
+      <Dropdown ariaLabel={s.template} value={template}
+        options={[{ value: 'frontmatter', label: s.tplFm },
+          { value: 'blank', label: s.tplBlank }]}
+        onChange={setTemplate} />
       <div className="modal-actions">
         <button className="btn ghost" onClick={onClose}>{s.cancel}</button>
         <button className="btn" disabled={!filename.trim()} onClick={async () => {
@@ -143,9 +144,9 @@ export function MoveDialog({ doc, lang, libraries, onClose, onDone, say, setErro
     <Modal title={s.move} onClose={onClose}>
       <div className="sub" dir="ltr">{doc.abs_path}</div>
       <label className="fl">{s.library}</label>
-      <select value={destLib} onChange={(e) => { setDestLib(e.target.value); setPreview(null); }}>
-        {libraries.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-      </select>
+      <Dropdown ariaLabel={s.library} value={destLib}
+        options={libraries.map((l) => ({ value: l.id, label: l.name }))}
+        onChange={(v) => { setDestLib(v); setPreview(null); }} />
       <label className="fl">{s.folder}</label>
       <div className="path-row">
         <input type="text" dir="ltr" value={folder}

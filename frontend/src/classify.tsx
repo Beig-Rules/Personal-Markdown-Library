@@ -3,6 +3,7 @@ import { api, post, put, del, Doc } from './api';
 import { splitList } from './format';
 import { friendlyError } from './errors';
 import { Icon } from './icons';
+import { Dropdown, DropdownOption } from './dropdown';
 
 type Lang = 'fa' | 'en';
 
@@ -24,6 +25,9 @@ const STR = {
     listHint: 'با ویرگول جدا کن', empty: 'هنوز موردی نیست؛ اول چند سند اضافه و طبقه‌بندی کن.', relatedWhy: 'دلیل ارتباط',
     intentOverride: 'قصد جستجو (دستی)', auto: 'خودکار', entities: 'شناخته‌شده',
     compareGroups: 'گروه‌های قابل مقایسه', category: 'دسته', topic: 'موضوع',
+    notSelected: '— انتخاب نشده —', addOption: '+ افزودن…',
+    newOption: '+ افزودن گزینه‌ی تازه…', newTermPh: 'نام گزینه‌ی تازه (۱ تا ۸۰ نویسه)',
+    recommended: 'پیشنهاد', classifyGuide: 'برای هر فیلد از فهرست انتخاب کن؛ گزینه‌های ✨ پیشنهاد برنامه‌اند. خالی گذاشتن هر فیلد اشکالی ندارد. در پایان «طبقه‌بندی و ذخیره» را بزن.',
   },
   en: {
     browse: 'Shelves', taxonomy: 'Taxonomy manager', synonyms: 'Synonyms',
@@ -40,6 +44,9 @@ const STR = {
     listHint: 'comma separated', empty: 'Nothing yet — add and classify a few documents first.', relatedWhy: 'Relation reason',
     intentOverride: 'Search intent (manual)', auto: 'Automatic', entities: 'Detected',
     compareGroups: 'Comparable groups', category: 'Category', topic: 'Topic',
+    notSelected: '— Not selected —', addOption: '+ Add…',
+    newOption: '+ Add a new option…', newTermPh: 'New option name (1–80 characters)',
+    recommended: 'suggested', classifyGuide: 'Pick from each dropdown; ✨ options are the app’s suggestions. Leaving any field empty is fine. Then press “Classify & save”.',
   },
 } as const;
 
@@ -109,6 +116,74 @@ export function SuggestionChips({ doc, lang, say, setError, onDone }: {
 
 const SINGLE = ['type', 'domain', 'status', 'project', 'purpose'] as const;
 const LISTS = ['tags', 'tools', 'intents', 'tasks', 'platforms'] as const;
+// form key -> taxonomy dimension
+const KEY_DIM: Record<string, string> = {
+  type: 'type', domain: 'domain', status: 'status', project: 'project',
+  purpose: 'purpose', tags: 'tags', tools: 'tools', intents: 'intent',
+  tasks: 'task', platforms: 'platforms',
+};
+const NEW_OPTION = '__new__';
+
+// Shared taxonomy fetch: the inbox renders many forms at once.
+let taxonomyCache: Promise<Record<string, any[]>> | null = null;
+export function loadTaxonomy(): Promise<Record<string, any[]>> {
+  if (!taxonomyCache) {
+    taxonomyCache = api('/api/v1/taxonomy')
+      .then((r) => r.dimensions as Record<string, any[]>)
+      .catch(() => { taxonomyCache = null; return {}; });
+  }
+  return taxonomyCache;
+}
+export function invalidateTaxonomyCache() { taxonomyCache = null; }
+
+/** Build dropdown options for one field: taxonomy terms first, then the
+ * document's current values and suggestion-engine recommendations that
+ * are not taxonomy terms yet (marked ✨). Pure + unit-tested. */
+export function buildOptions(
+  terms: any[], current: string[], suggested: string[], lang: Lang,
+): DropdownOption[] {
+  const seen = new Set<string>();
+  const out: DropdownOption[] = [];
+  const push = (value: string, label: string, recommended = false) => {
+    const k = value.toLowerCase();
+    if (!value || seen.has(k)) return;
+    seen.add(k);
+    out.push({ value, label, recommended });
+  };
+  const sugg = new Set(suggested.map((s) => s.toLowerCase()));
+  for (const term of terms ?? []) {
+    push(term.value,
+      (lang === 'fa' ? term.label_fa : term.label_en) || valueLabel(term.value, lang),
+      sugg.has(String(term.value).toLowerCase()));
+  }
+  for (const v of current) push(v, valueLabel(v, lang), sugg.has(v.toLowerCase()));
+  for (const v of suggested) push(v, valueLabel(v, lang), true);
+  // Recommended options first, stable within each group.
+  return [...out.filter((o) => o.recommended), ...out.filter((o) => !o.recommended)];
+}
+
+function NewTermRow({ lang, onAdd, onCancel }: {
+  lang: Lang; onAdd: (v: string) => void; onCancel: () => void;
+}) {
+  const t = STR[lang];
+  const [draft, setDraft] = useState('');
+  const valid = draft.trim().length >= 1 && draft.trim().length <= 80;
+  return (
+    <div className="new-term-row">
+      <input type="text" autoFocus value={draft} maxLength={80}
+        placeholder={t.newTermPh} aria-label={t.newTermPh}
+        onChange={(e) => setDraft(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && valid) { e.preventDefault(); onAdd(draft.trim()); }
+          if (e.key === 'Escape') onCancel();
+        }} />
+      <button type="button" className="btn ghost" disabled={!valid}
+        onClick={() => onAdd(draft.trim())}>{t.add}</button>
+      <button type="button" className="chip" onClick={onCancel}>
+        <Icon name="x" size={15} /></button>
+    </div>
+  );
+}
 
 export function ClassifyForm({ doc, lang, say, setError, onDone }: {
   doc: Doc; lang: Lang; say: (m: string) => void;
@@ -116,39 +191,107 @@ export function ClassifyForm({ doc, lang, say, setError, onDone }: {
 }) {
   const t = STR[lang];
   const eff = doc.effective ?? {};
-  const [form, setForm] = useState<Record<string, string>>(() => {
+  const [taxonomy, setTaxonomy] = useState<Record<string, any[]>>({});
+  const [single, setSingle] = useState<Record<string, string>>(() => {
     const f: Record<string, string> = {};
     for (const k of SINGLE) f[k] = eff[k] ?? '';
-    for (const k of LISTS) f[k] = (eff[k] ?? []).join(', ');
     return f;
   });
+  const [lists, setLists] = useState<Record<string, string[]>>(() => {
+    const f: Record<string, string[]> = {};
+    for (const k of LISTS) f[k] = [...(eff[k] ?? [])];
+    return f;
+  });
+  // Locally added new terms (created in the taxonomy on save).
+  const [extra, setExtra] = useState<Record<string, string[]>>({});
+  const [addingNew, setAddingNew] = useState<string | null>(null);
+
+  useEffect(() => { loadTaxonomy().then(setTaxonomy); }, []);
+
+  const suggestedFor = (key: string): string[] =>
+    (doc.suggestions ?? [])
+      .filter((s: Suggestion) => KEY_DIM[key] === s.dimension)
+      .map((s: Suggestion) => s.value);
+
+  const optionsFor = (key: string, current: string[]): DropdownOption[] =>
+    buildOptions(taxonomy[KEY_DIM[key]] ?? [],
+      [...current, ...(extra[key] ?? [])], suggestedFor(key), lang);
+
   const label = (k: string) =>
     k === 'intents' ? t.intent : k === 'tasks' ? t.task : (t as any)[k] ?? k;
+
+  const addNewTerm = (key: string, value: string) => {
+    setExtra({ ...extra, [key]: [...(extra[key] ?? []), value] });
+    if ((SINGLE as readonly string[]).includes(key)) {
+      setSingle({ ...single, [key]: value });
+    } else if (!lists[key].some((v) => v.toLowerCase() === value.toLowerCase())) {
+      setLists({ ...lists, [key]: [...lists[key], value] });
+    }
+    setAddingNew(null);
+  };
+
   return (
     <div>
-      <div className="formgrid">
+      <p className="panel-sub">{t.classifyGuide}</p>
+      <div className="classify-grid">
         {SINGLE.map((k) => (
-          <div key={k}>
+          <div key={k} className="term-field">
             <label className="fl">{label(k)}{eff._sources?.[k] === 'suggestion' ? ' ✨' : ''}</label>
-            <input type="text" value={form[k]}
-              onChange={(e) => setForm({ ...form, [k]: e.target.value })} />
+            <Dropdown ariaLabel={label(k)} value={single[k]}
+              placeholder={t.notSelected}
+              options={[
+                { value: '', label: t.notSelected },
+                ...optionsFor(k, single[k] ? [single[k]] : []),
+                { value: NEW_OPTION, label: t.newOption },
+              ]}
+              onChange={(v) => {
+                if (v === NEW_OPTION) setAddingNew(k);
+                else setSingle({ ...single, [k]: v });
+              }} />
+            {addingNew === k && (
+              <NewTermRow lang={lang} onAdd={(v) => addNewTerm(k, v)}
+                onCancel={() => setAddingNew(null)} />)}
           </div>
         ))}
-        {LISTS.map((k) => (
-          <div key={k}>
-            <label className="fl">{label(k)} ({t.listHint})</label>
-            <input type="text" value={form[k]} placeholder="docker, شبکه"
-              onChange={(e) => setForm({ ...form, [k]: e.target.value })} />
-          </div>
-        ))}
+        {LISTS.map((k) => {
+          const remaining = optionsFor(k, lists[k])
+            .filter((o) => !lists[k].some((v) => v.toLowerCase() === o.value.toLowerCase()));
+          return (
+            <div key={k} className="term-field">
+              <label className="fl">{label(k)}</label>
+              <div className="term-chips">
+                {lists[k].map((v) => (
+                  <span className="term-chip" key={v}>
+                    {suggestedFor(k).some((s) => s.toLowerCase() === v.toLowerCase()) ? '✨ ' : ''}
+                    {valueLabel(v, lang)}
+                    <button type="button" aria-label={`${t.remove} ${v}`}
+                      onClick={() => setLists({
+                        ...lists, [k]: lists[k].filter((x) => x !== v),
+                      })}><Icon name="x" size={13} /></button>
+                  </span>
+                ))}
+              </div>
+              <Dropdown ariaLabel={label(k)} value="" placeholder={t.addOption}
+                options={[...remaining, { value: NEW_OPTION, label: t.newOption }]}
+                onChange={(v) => {
+                  if (v === NEW_OPTION) setAddingNew(k);
+                  else if (v) setLists({ ...lists, [k]: [...lists[k], v] });
+                }} />
+              {addingNew === k && (
+                <NewTermRow lang={lang} onAdd={(v) => addNewTerm(k, v)}
+                  onCancel={() => setAddingNew(null)} />)}
+            </div>
+          );
+        })}
       </div>
-      <div style={{ marginTop: 16 }}>
+      <div className="classify-actions">
         <button className="btn" onClick={async () => {
           try {
             const body: any = {};
-            for (const k of SINGLE) body[k] = form[k].trim() || null;
-            for (const k of LISTS) body[k] = splitList(form[k]);
+            for (const k of SINGLE) body[k] = single[k] || null;
+            for (const k of LISTS) body[k] = lists[k];
             await post(`/api/v1/documents/${doc.id}/classify`, body);
+            invalidateTaxonomyCache();
             say('✨ ' + doc.title); onDone?.();
           } catch (e: any) { setError(friendlyError(e, lang)); }
         }}>{t.classify}</button>
@@ -256,12 +399,12 @@ export function TaxonomyManager({ lang, say, setError }: {
               act(() => put(`/api/v1/taxonomy/${dim}/${encodeURIComponent(term.value)}`,
                 { new_value: next }), `✨ ${next}`);
           }}>{t.rename}</button>
-          <select value={mergeTarget[term.value] ?? ''}
-            onChange={(e) => setMergeTarget({ ...mergeTarget, [term.value]: e.target.value })}>
-            <option value="">{t.merge}</option>
-            {terms.filter((x) => x.value !== term.value).map((x) => (
-              <option key={x.value} value={x.value}>{x.value}</option>))}
-          </select>
+          <Dropdown ariaLabel={t.merge} value={mergeTarget[term.value] ?? ''}
+            placeholder={t.merge}
+            options={[{ value: '', label: t.merge },
+              ...terms.filter((x) => x.value !== term.value)
+                .map((x) => ({ value: x.value, label: x.value }))]}
+            onChange={(v) => setMergeTarget({ ...mergeTarget, [term.value]: v })} />
           <button className="chip" disabled={!mergeTarget[term.value]} onClick={() =>
             act(() => post(`/api/v1/taxonomy/${dim}/merge`,
               { source: term.value, target: mergeTarget[term.value] }), '✨')}>{t.confirm}</button>

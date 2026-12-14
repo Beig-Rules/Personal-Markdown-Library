@@ -18,7 +18,12 @@ DIMENSION_KEYS = {
     "domain": "domain", "type": "type", "purpose": "purpose",
     "intent": "intents", "task": "tasks", "tools": "tools",
     "platforms": "platforms", "status": "status",
+    # v1.0.3: project/tags are taxonomy dimensions too, so every
+    # classification field is a dropdown fed by taxonomy terms.
+    "project": "project", "tags": "tags",
 }
+# doc_meta key -> taxonomy dimension (reverse of DIMENSION_KEYS)
+KEY_DIMENSIONS = {key: dim for dim, key in DIMENSION_KEYS.items()}
 LIST_KEYS = {"tags", "tools", "aliases", "intents", "tasks", "platforms"}
 SINGLE_KEYS = ("type", "domain", "status", "project", "purpose")
 CLASSIFY_LIST_KEYS = ("tags", "tools", "intents", "tasks", "platforms")
@@ -166,6 +171,20 @@ def _taxonomy_with_counts_uncached(store: Store) -> dict:
             "value": r["value"], "label_fa": r["label_fa"], "label_en": r["label_en"],
             "seeded": bool(r["seeded"]),
             "count": usage.get((key, base_normalize(r["value"])), 0)})
+    # Project/tags have no seed terms: surface values already in use on
+    # documents so their dropdowns are populated from real data. Saving
+    # a classification turns such a value into a proper taxonomy term.
+    with store.lock:
+        for dim in ("project", "tags"):
+            known = {base_normalize(t["value"]) for t in out[dim]}
+            for r in store.conn.execute(
+                    "SELECT value, COUNT(DISTINCT document_id) c FROM doc_meta"
+                    " WHERE key=? GROUP BY value ORDER BY c DESC, value",
+                    (DIMENSION_KEYS[dim],)).fetchall():
+                if base_normalize(r["value"]) not in known:
+                    out[dim].append({"value": r["value"], "label_fa": r["value"],
+                                     "label_en": r["value"], "seeded": False,
+                                     "count": r["c"]})
     return out
 
 
@@ -371,26 +390,64 @@ def synonym_expansions(store: Store, tokens: list[str]) -> dict[str, list[str]]:
 
 
 # ---------- classification apply ----------
+def _clean_term(value) -> str:
+    """One dropdown-selected term. Empty = unclassified, never an
+    error; only a genuinely invalid new term (>80 chars) is rejected
+    with the friendly-mapped message."""
+    value = str(value or "").strip()
+    if len(value) > 80:
+        raise ValueError("term value must be 1-80 characters")
+    return value
+
+
 def apply_classification(store: Store, doc_id: str, values: dict,
                          replace: bool = True) -> dict:
     """Store user classification (DB-first). replace=True mirrors the
-    inbox form (whole classification replaced); False merges lists."""
+    inbox form (whole classification replaced); False merges lists.
+
+    Values come from dropdowns (v1.0.3); a brand-new term chosen via
+    «+ افزودن گزینه‌ی تازه…» is created in the taxonomy on save, so it
+    appears in every dropdown afterwards."""
+    singles = {key: _clean_term(values.get(key)) for key in SINGLE_KEYS}
+    lists: dict[str, list[str]] = {}
+    for key in CLASSIFY_LIST_KEYS:
+        seen, cleaned = set(), []
+        for raw in (values.get(key) or [])[:50]:
+            value = _clean_term(raw)
+            if value and base_normalize(value) not in seen:
+                seen.add(base_normalize(value))
+                cleaned.append(value)
+        lists[key] = cleaned
     with store.lock:
         if replace:
             store.conn.execute(
                 "DELETE FROM doc_meta WHERE document_id=? AND source='user'", (doc_id,))
-        for key in SINGLE_KEYS:
-            value = str(values.get(key) or "").strip()[:80].strip()
+        for key, value in singles.items():
             if value:
                 if not replace:
                     store.conn.execute(
                         "DELETE FROM doc_meta WHERE document_id=? AND key=? AND source='user'",
                         (doc_id, key))
-                store._meta(doc_id, key, str(value).strip(), "user")
-        for key in CLASSIFY_LIST_KEYS:
-            for value in (values.get(key) or [])[:50]:
-                if str(value).strip():
-                    store._meta(doc_id, key, str(value).strip()[:80], "user")
+                store._meta(doc_id, key, value, "user")
+        for key, cleaned in lists.items():
+            for value in cleaned:
+                store._meta(doc_id, key, value, "user")
+        # Create taxonomy terms for any selected value not yet known.
+        for key, value in singles.items():
+            if value and key in KEY_DIMENSIONS:
+                store.conn.execute(
+                    "INSERT OR IGNORE INTO taxonomy_terms"
+                    "(dimension,value,label_fa,label_en,seeded,created_at)"
+                    " VALUES(?,?,?,?,0,?)",
+                    (KEY_DIMENSIONS[key], value, value, value, now_iso()))
+        for key, cleaned in lists.items():
+            if key in KEY_DIMENSIONS:
+                for value in cleaned:
+                    store.conn.execute(
+                        "INSERT OR IGNORE INTO taxonomy_terms"
+                        "(dimension,value,label_fa,label_en,seeded,created_at)"
+                        " VALUES(?,?,?,?,0,?)",
+                        (KEY_DIMENSIONS[key], value, value, value, now_iso()))
         store.conn.execute(
             "UPDATE documents SET classification='classified' WHERE id=?", (doc_id,))
         store.conn.commit()

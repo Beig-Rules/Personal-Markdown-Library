@@ -98,6 +98,8 @@ def test_bundle_extracts_into_versioned_folder(tmp_path, monkeypatch):
     assert f"{folder}{installer.name}" in names
     assert f"{folder}SHA256SUMS.txt" in names
     assert any(n.startswith(f"{folder}source/backend/") for n in names)
+    assert f"{folder}browser-extension/manifest.json" in names
+    assert f"{folder}browser-extension/popup.html" in names
     # Update instructions present in both languages.
     assert "بستن برنامه" in readme and "Shut down app" in readme
     assert "being used by another process" in readme
@@ -131,3 +133,158 @@ def test_signing_pipeline_secret_gated():
         encoding="utf-8")
     assert wf.count("sign-windows.ps1") == 3  # folder exe, installer, onefile
     assert "secrets.WINDOWS_CERT_PFX_BASE64" in wf
+
+
+# ---------- classification dropdowns (every field a dropdown) ----------
+import pytest
+from fastapi.testclient import TestClient
+
+from conftest import HEADERS, TOKEN
+from backend.app.main import create_app
+
+
+@pytest.fixture()
+def fresh(tmp_path):
+    app = create_app(data_dir=tmp_path / "data", port=8766, token=TOKEN,
+                     start_watcher=False, reconcile_interval=3600)
+    with TestClient(app, base_url="http://127.0.0.1:8766") as c:
+        yield c
+
+
+def _import_one(client, name="note.md", text="# یادداشت\n\nمتن سند.\n"):
+    r = client.post("/api/v1/imports",
+                    files=[("files", (name, text.encode(), "text/markdown"))],
+                    headers=HEADERS)
+    assert r.status_code == 200, r.text
+    return r.json()["results"][0]["document_id"]
+
+
+def test_taxonomy_feeds_every_dropdown_including_project_tags(fresh):
+    dims = fresh.get("/api/v1/taxonomy").json()["dimensions"]
+    for dim in ("type", "domain", "status", "project", "purpose",
+                "tags", "tools", "intent", "task", "platforms"):
+        assert dim in dims, dim
+    assert any(t["value"] == "checklist" for t in dims["type"])
+
+
+def test_dropdown_save_round_trip_and_new_terms_created(fresh):
+    doc_id = _import_one(fresh)
+    r = fresh.post(f"/api/v1/documents/{doc_id}/classify", headers=HEADERS, json={
+        "type": "checklist", "domain": "devops", "status": "verified",
+        "project": "پروژه‌ی تازه", "purpose": "implementation",
+        "tags": ["docker", "شبکه"], "tools": ["docker", "ابزار-تازه"],
+        "intents": ["implement"], "tasks": ["installation"],
+        "platforms": ["windows", "linux"]})
+    assert r.status_code == 200, r.text
+    eff = r.json()["effective"]
+    assert eff["type"] == "checklist" and eff["project"] == "پروژه‌ی تازه"
+    assert sorted(eff["tags"]) == sorted(["docker", "شبکه"])
+    assert sorted(eff["platforms"]) == ["linux", "windows"]
+    # New terms now exist in the taxonomy for every future dropdown.
+    dims = fresh.get("/api/v1/taxonomy").json()["dimensions"]
+    assert any(t["value"] == "پروژه‌ی تازه" for t in dims["project"])
+    assert any(t["value"] == "شبکه" for t in dims["tags"])
+    assert any(t["value"] == "ابزار-تازه" for t in dims["tools"])
+
+
+def test_empty_classification_save_succeeds(fresh):
+    doc_id = _import_one(fresh)
+    r = fresh.post(f"/api/v1/documents/{doc_id}/classify", headers=HEADERS, json={
+        "type": None, "domain": "", "status": None, "project": None,
+        "purpose": None, "tags": [], "tools": [""], "intents": [],
+        "tasks": [], "platforms": []})
+    assert r.status_code == 200, r.text
+
+
+def test_invalid_new_term_friendly_error(fresh):
+    doc_id = _import_one(fresh)
+    r = fresh.post(f"/api/v1/documents/{doc_id}/classify", headers=HEADERS,
+                   json={"type": "x" * 81})
+    assert r.status_code == 400
+    assert "1-80" in r.text  # mapped to friendly fa/en in the UI
+
+
+# ---------- inject into browser tab ----------
+def test_inject_token_flow(fresh):
+    doc_id = _import_one(fresh, "inject-me.md", "# سند اینجکت\n\nمتن کامل سند.\n")
+    # Minting a code requires the main session token.
+    r = fresh.post(f"/api/v1/documents/{doc_id}/inject-token")
+    assert r.status_code == 403
+    r = fresh.post(f"/api/v1/documents/{doc_id}/inject-token", headers=HEADERS)
+    assert r.status_code == 200, r.text
+    code = r.json()["code"]
+    assert r.json()["expires_in"] == 600
+    # Extension fetch: no main token, extension origin allowed + CORS.
+    r = fresh.get(f"/api/v1/inject/{code}",
+                  headers={"Origin": "chrome-extension://abc123"})
+    assert r.status_code == 200, r.text
+    assert r.json()["filename"] == "inject-me.md"
+    assert "متن کامل سند" in r.json()["markdown"]
+    assert r.headers.get("access-control-allow-origin") == \
+        "chrome-extension://abc123"
+    # A random web origin is still forbidden.
+    r = fresh.get(f"/api/v1/inject/{code}",
+                  headers={"Origin": "https://evil.example"})
+    assert r.status_code == 403
+    # Unknown code -> 404, and only the selected document is exposed.
+    assert fresh.get("/api/v1/inject/not-a-code").status_code == 404
+
+
+def test_inject_extension_zip(fresh):
+    r = fresh.get("/api/v1/extension.zip")
+    assert r.status_code == 200
+    import io
+    import zipfile
+    names = zipfile.ZipFile(io.BytesIO(r.content)).namelist()
+    assert "browser-extension/manifest.json" in names
+    assert "browser-extension/popup.html" in names
+    assert "browser-extension/inject-core.js" in names
+
+
+# ---------- Chrome activation (no silent permanent install) ----------
+def test_chrome_argv_is_argv_list():
+    from backend.app import extension as ext
+    argv = ext.chrome_argv(Path("C:/Chrome/chrome.exe"),
+                           Path("C:/data/extension/browser-extension"),
+                           "http://127.0.0.1:8766/")
+    assert argv == ["C:/Chrome/chrome.exe",
+                    "--load-extension=C:/data/extension/browser-extension",
+                    "http://127.0.0.1:8766/"]
+
+
+def test_prepare_extension_versioned(tmp_path):
+    from backend.app import extension as ext
+    dest = ext.prepare_extension(tmp_path)
+    assert dest is not None and (dest / "manifest.json").exists()
+    assert (dest / ".pml-version").read_text().strip() == APP_VERSION
+    # Second call is a no-op returning the same stable path.
+    assert ext.prepare_extension(tmp_path) == dest
+    # Stale version marker triggers refresh.
+    (dest / ".pml-version").write_text("0.0.1")
+    (dest / "stale.txt").write_text("old")
+    ext.prepare_extension(tmp_path)
+    assert not (dest / "stale.txt").exists()
+    assert (dest / ".pml-version").read_text().strip() == APP_VERSION
+
+
+def test_extension_status_announce_activate(fresh, monkeypatch, tmp_path):
+    r = fresh.get("/api/v1/extension/status")
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["prepared"] is True and body["version"] == APP_VERSION
+    assert body["active"] is False
+    # Announce needs no main token (content script), status-only.
+    r = fresh.post("/api/v1/extension/announce", json={"version": APP_VERSION})
+    assert r.status_code == 200
+    assert fresh.get("/api/v1/extension/status").json()["active"] is True
+    # Activate requires the main token.
+    assert fresh.post("/api/v1/extension/activate").status_code == 403
+    # With a fake chrome binary it launches via argv and shortcuts.
+    fake = tmp_path / "chrome"
+    fake.write_text("#!/bin/sh\nexit 0\n")
+    fake.chmod(0o755)
+    monkeypatch.setenv("PML_CHROME_PATH", str(fake))
+    monkeypatch.setenv("HOME", str(tmp_path))
+    r = fresh.post("/api/v1/extension/activate", headers=HEADERS)
+    assert r.status_code == 200, r.text
+    assert r.json()["chrome"] == str(fake)

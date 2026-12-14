@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>Personal Markdown Library — Inject</title>
+<style>
+  body{font-family:Vazirmatn,Tahoma,system-ui,sans-serif;width:360px;margin:0;
+    background:#1c1108;color:#f3e7cf;padding:16px}
+  h1{font-size:16px;margin:0 0 4px;color:#f0d49a}
+  p{font-size:12.5px;line-height:1.9;color:#c9b48c;margin:6px 0}
+  label{display:block;font-size:12.5px;color:#c9b48c;margin:12px 0 5px}
+  input,select{width:100%;box-sizing:border-box;background:rgba(0,0,0,.35);
+    border:1px solid rgba(212,175,105,.4);border-radius:10px;color:#f3e7cf;
+    padding:9px 11px;font:inherit}
+  select option{background:#241708;color:#f3e7cf}
+  button{cursor:pointer;border:1px solid rgba(212,175,105,.55);border-radius:10px;
+    background:rgba(212,175,105,.16);color:#f3e7cf;padding:9px 14px;font:inherit}
+  button:hover{background:rgba(212,175,105,.3)}
+  button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid rgba(212,175,105,.7);outline-offset:1px}
+  input,select{min-height:40px}
+  .tab{padding:9px 12px;line-height:1.6}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  .row{display:flex;gap:8px}.row>*{flex:1}
+  .tabs{display:grid;gap:7px;margin-top:8px;max-height:240px;overflow:auto}
+  .tab{text-align:start;display:flex;gap:8px;align-items:center;width:100%}
+  .tab img{width:16px;height:16px;flex:0 0 auto}
+  .tab span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .tab small{color:#9a8563;direction:ltr}
+  #status{margin-top:12px;font-size:13px;line-height:1.9;min-height:24px}
+  #status.ok{color:#9fe8c0}#status.err{color:#ffb3b3}
+  #docInfo{display:none;margin-top:10px;padding:10px 12px;border-radius:10px;
+    border:1px solid rgba(212,175,105,.45);background:rgba(212,175,105,.1);font-size:13px}
+  .lang{float:left;padding:4px 10px;font-size:12px}
+  html[dir="ltr"] .lang{float:right}
+</style>
+</head>
+<body>
+<button class="lang" id="langBtn">English</button>
+<h1 id="title">اینجکت سند به تب مرورگر</h1>
+<p id="guide">کد اینجکت را از پنل «اینجکت» در داشبورد کتابخانه بگیر و اینجا بچسبان؛ بعد تب مقصد را انتخاب کن. سند فقط وارد همان تب می‌شود و هرگز خودکار ارسال نمی‌شود.</p>
+<label id="codeLabel" for="code">کد اینجکت</label>
+<input id="code" dir="ltr" autocomplete="off" spellcheck="false">
+<div class="row">
+  <div><label id="portLabel" for="port">پورت برنامه</label>
+  <input id="port" dir="ltr" inputmode="numeric" value="8766"></div>
+  <div><label id="modeLabel" for="mode">مقصد</label>
+  <select id="mode">
+    <option value="auto">خودکار (آپلود فایل، بعد چت)</option>
+    <option value="file">فقط آپلود فایل</option>
+    <option value="chat">فقط باکس چت</option>
+  </select></div>
+</div>
+<div style="margin-top:12px"><button id="fetchBtn" style="width:100%">گرفتن سند از کتابخانه</button></div>
+<div id="docInfo"></div>
+<label id="tabsLabel">تب مقصد را انتخاب کن</label>
+<div class="tabs" id="tabs"></div>
+<div id="status" role="status"></div>
+<script src="popup.js"></script>
+</body>
+</html>

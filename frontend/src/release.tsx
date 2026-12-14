@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, post, put, uploadFiles, Library } from './api';
 import { friendlyError } from './errors';
 import { Icon, BrowseButton } from './icons';
+import { Dropdown } from './dropdown';
 
 export type Lang = 'fa' | 'en';
 
@@ -209,11 +210,11 @@ export function BackupPage({ lang, say, setError, refresh }: any) {
               {restoreDocs && (
                 <>
                   <label className="fl">{t.policy}</label>
-                  <select value={policy} onChange={(e) => setPolicy(e.target.value)}>
-                    <option value="skip">{t.skip}</option>
-                    <option value="copy">{t.copy}</option>
-                    <option value="overwrite">{t.overwrite}</option>
-                  </select>
+                  <Dropdown ariaLabel={t.policy} value={policy}
+                    options={[{ value: 'skip', label: t.skip },
+                      { value: 'copy', label: t.copy },
+                      { value: 'overwrite', label: t.overwrite }]}
+                    onChange={setPolicy} />
                 </>)}
               <p style={{ color: 'var(--muted)' }}>{t.safetyNote}</p>
               <div style={{ display: 'flex', gap: 10 }}>

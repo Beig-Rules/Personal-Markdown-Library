@@ -26,7 +26,19 @@ registration, form or classification required (a managed library is created
 automatically; classification stays optional in the inbox). The sidebar
 "قفسه‌ی امروز / Today's shelf" shows real documents (opened/added/edited
 today, favorites, inbox) as clickable book spines. Every local-path field
-has a Browse button for the native Windows folder picker.
+has a Browse button for the native Windows folder picker. Every
+classification field is a dropdown fed by taxonomy terms (suggestions
+highlighted ✨, new terms created on save), and all dropdowns are custom
+themed components readable in both themes.
+
+**Inject into a browser tab** (v1.0.3): the document page's «اینجکت به
+تب مرورگر» button opens a panel that mints a short-lived code for the
+companion MV3 extension in `browser-extension/` (load-unpacked once).
+The extension lists your open tabs and injects the chosen document into
+a file-upload field or an AI chat composer (ChatGPT/Claude/Gemini/
+generic), never auto-submitting. Local only; the code grants access to
+that one document for 10 minutes. Copy/download fallbacks need no
+extension. See `browser-extension/README.md`.
 
 **Delivery (standing rule):** every correction/update ships as ONE complete
 bundle zip (`personal-markdown-library-v<version>-bundle.zip`) that extracts

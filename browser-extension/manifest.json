@@ -1,0 +1,41 @@
+{
+  "action": {
+    "default_icon": {
+      "128": "icon-128.png",
+      "48": "icon-48.png"
+    },
+    "default_popup": "popup.html",
+    "default_title": "Inject document into a tab"
+  },
+  "description": "Inject a document from your local Personal Markdown Library into a tab you choose (file upload or AI chat box). Local only; never auto-sends.",
+  "host_permissions": [
+    "http://127.0.0.1/*"
+  ],
+  "icons": {
+    "128": "icon-128.png",
+    "48": "icon-48.png"
+  },
+  "manifest_version": 3,
+  "name": "Personal Markdown Library — Inject",
+  "optional_host_permissions": [
+    "*://*/*"
+  ],
+  "permissions": [
+    "tabs",
+    "scripting",
+    "activeTab",
+    "storage"
+  ],
+  "version": "1.0.3",
+  "content_scripts": [
+    {
+      "matches": [
+        "http://127.0.0.1/*"
+      ],
+      "js": [
+        "announce.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}

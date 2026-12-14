@@ -43,6 +43,45 @@ was intact. Fixes so this cannot bite again:
   (Azure Artifact Signing / OV / EV), and step-by-step first-run
   guidance with SHA-256 verification in README-START. The warning
   remains until a real certificate is purchased/configured.
+- **Classification dropdowns**: every classification field is now a
+  dropdown above the «طبقه‌بندی و ذخیره» button, in inbox and on the
+  document page — single-select for type/domain/status/project/
+  purpose, multi-select chips for tags/tools/intents/tasks/platforms,
+  all populated from taxonomy terms (project/tags became taxonomy
+  dimensions; in-use values surface automatically), current values
+  preselected, suggestion-engine recommendations highlighted ✨ and
+  listed first, «+ افزودن گزینه‌ی تازه…» creates a new taxonomy term
+  on save, empty selection is never an error.
+- **Readable dropdowns everywhere**: all native `<select>` elements
+  (search filters, intent override, classification, settings,
+  create/move dialogs, restore policy, taxonomy merge) were replaced
+  by a custom themed dropdown with WCAG AA contrast in night and
+  parchment themes (the native popup rendered light-grey with pale
+  cream text), keyboard support, flip-up near the viewport bottom,
+  and `color-scheme` per theme. Screenshot QA: open dropdowns in
+  fa/en, both themes, zero horizontal overflow.
+- **Inject into browser tab**: document page «اینجکت به تب مرورگر»
+  button + panel with fa/en steps; companion MV3 extension in the
+  bundle (`browser-extension/`, load-unpacked) lists open tabs and
+  injects the chosen document into a file-upload field (attached as
+  a File) or an AI chat composer (ChatGPT/Claude/Gemini/generic,
+  proper input events), never auto-submitting. Auth is a short-lived
+  (10 min) code granting read access to the one selected document;
+  the main session token is never shared. Fallbacks without the
+  extension: copy Markdown, copy as ready prompt, download .md.
+  Extension zip also downloadable from the panel
+  (`GET /api/v1/extension.zip`). One-click Chrome activation:
+  launching the exe prepares the extension in app-data (versioned);
+  «فعال‌سازی افزونه در کروم» in the Inject panel and Settings
+  launches the user's Chrome with `--load-extension` (argv only,
+  Chrome detected via registry/App Paths/common locations) and
+  creates a desktop shortcut; the installer adds a
+  «Personal Markdown Library — Chrome» shortcut (exe `--chrome`).
+  Chrome blocks silent permanent extension installs for normal
+  users, so no policy keys are written and Chrome is never made
+  "managed"; the panel shows real active/not-active status via the
+  extension's announce content script, and manual load-unpacked
+  remains a documented fallback.
 
 ## 1.0.2 — correction #1: one-action add, UI order, copy, today's shelf, bundle
 

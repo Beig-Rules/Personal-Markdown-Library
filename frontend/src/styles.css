@@ -452,3 +452,122 @@ body.light .spine-more{color:#7a5514}
 .docview h1{font-size:30px}.docview h2{font-size:24px}.docview h3{font-size:20px}
 .shelf-caption{min-height:20px}
 @media (max-width:820px){.stats{grid-template-columns:1fr 1fr}}
+
+/* ---- v1.0.3: custom themed dropdowns (readable in both themes) ---- */
+/* color-scheme makes any remaining native chrome (scrollbars, inputs)
+   follow the theme instead of rendering light-on-light. */
+:root{color-scheme:dark}
+body.light{color-scheme:light}
+.dd{position:relative;width:100%}
+.dd-btn{all:unset;box-sizing:border-box;cursor:pointer;width:100%;min-height:44px;
+  display:flex;align-items:center;gap:8px;padding:11px 14px;border-radius:12px;
+  background:rgba(0,0,0,.32);border:1px solid var(--line);color:var(--ink);
+  font:inherit;line-height:1.6;text-align:start}
+.dd-btn:hover{border-color:var(--gold)}
+.dd-btn:focus-visible{outline:2px solid rgba(212,175,105,.65);outline-offset:1px;border-color:var(--gold)}
+body.light .dd-btn{background:rgba(255,255,255,.65)}
+.dd-value{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dd-placeholder{color:var(--muted)}
+.dd-chev{flex:0 0 auto;color:var(--gold);transition:transform .2s var(--ease)}
+.dd-chev.open{transform:rotate(180deg)}
+.dd-list{position:absolute;z-index:70;top:calc(100% + 6px);inset-inline:0;
+  max-height:280px;overflow-y:auto;border-radius:14px;padding:6px;
+  background:#241708;border:1px solid rgba(212,175,105,.55);
+  box-shadow:0 24px 60px rgba(0,0,0,.65);animation:palIn .18s var(--ease) both}
+body.light .dd-list{background:#fffaf0;border-color:rgba(140,105,55,.55);
+  box-shadow:0 24px 60px rgba(90,64,20,.35)}
+.dd-opt{display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:9px;
+  cursor:pointer;color:#f3e7cf;line-height:1.6}
+body.light .dd-opt{color:#33240f}
+.dd-opt-label{flex:1;min-width:0;overflow-wrap:anywhere}
+.dd-opt.active{background:rgba(212,175,105,.22);color:#fff6dd}
+body.light .dd-opt.active{background:#f1e3c4;color:#241708}
+.dd-opt.selected{background:linear-gradient(180deg,#e8c987,#c9a24f);color:#241708;font-weight:700}
+.dd-opt.selected.active{background:linear-gradient(180deg,#f0d49a,#d4af69);color:#241708}
+.dd-opt.recommended{box-shadow:inset 0 0 0 1px rgba(212,175,105,.55)}
+.dd-opt.dd-empty{cursor:default;color:var(--muted)}
+.filters .dd{flex:1 1 150px;max-width:230px;min-width:140px;width:auto}
+.rowline .dd{width:auto;min-width:150px;flex:0 1 220px}
+/* classification dropdown grid + multi-select chips */
+.classify-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:6px 16px}
+.term-field{min-width:0}
+.term-chips{display:flex;flex-wrap:wrap;gap:7px;margin:0 0 8px}
+.term-chips:empty{display:none}
+.term-chip{display:inline-flex;align-items:center;gap:6px;padding:5px 6px 5px 12px;
+  border-radius:99px;border:1px solid rgba(212,175,105,.55);
+  background:rgba(212,175,105,.16);color:var(--ink);line-height:1.6}
+html[dir="ltr"] .term-chip{padding:5px 12px 5px 6px}
+.term-chip button{all:unset;box-sizing:border-box;cursor:pointer;display:grid;place-items:center;
+  width:22px;height:22px;border-radius:50%;color:var(--gold2)}
+.term-chip button:hover{background:rgba(212,175,105,.3)}
+.new-term-row{display:flex;gap:8px;margin-top:8px}
+.new-term-row input{flex:1;min-width:0}
+.classify-actions{margin-top:20px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.dd-list.dd-up{top:auto;bottom:calc(100% + 6px)}
+.inject-steps{margin:0;padding-inline-start:22px;line-height:2;color:var(--ink-dim)}
+.inject-steps li{margin:4px 0}
+a.btn{text-decoration:none}
+
+/* ---- v1.0.3 pixel-perfect finishing pass ---- */
+html{font-size:16px}
+body{line-height:1.75;text-rendering:optimizeLegibility;-webkit-font-smoothing:antialiased}
+html[lang="fa"] body{line-height:1.9}
+html[lang="en"] body{line-height:1.65}
+h1,h2,h3,h4{letter-spacing:0;text-wrap:balance}
+p{text-wrap:pretty}
+main{max-width:1280px}
+.page{animation:rise .45s var(--ease) both}
+.sec{display:flex;align-items:center;gap:12px;margin:30px 0 16px}
+.sec h3{margin:0;font-size:20px;line-height:1.5;color:var(--gold2)}
+.sec .rule{flex:1;height:1px;background:linear-gradient(90deg,var(--line),transparent)}
+html[dir="rtl"] .sec .rule{background:linear-gradient(-90deg,var(--line),transparent)}
+.page-guide{color:var(--ink-dim);line-height:1.95;margin:0 0 18px;max-width:860px}
+.panel{border-radius:20px;padding:22px;margin:18px 0}
+.panel h3{font-size:18px;line-height:1.6;margin:0 0 12px}
+.panel-sub{line-height:1.95}
+.topbar{gap:9px;margin-bottom:6px}
+.chip,.btn{border-radius:99px;font-size:14px;padding:8px 16px;transition:transform .18s var(--ease),background .2s,border-color .2s,box-shadow .2s}
+.btn{padding:10px 22px;font-weight:700}
+.btn:hover:not(:disabled),.chip:hover:not(:disabled){transform:translateY(-1px)}
+.btn:active:not(:disabled),.chip:active:not(:disabled){transform:translateY(0)}
+.hero{padding:34px 0 10px}
+.hero h2{margin:12px 0 10px}
+.searchwrap{max-width:780px;margin:22px auto 0}
+.stats{gap:16px;margin:26px 0 6px}
+.grid{gap:18px}
+.book{border-radius:16px;padding:20px;min-height:190px;display:flex;flex-direction:column}
+.book h4{margin:10px 0 8px;font-size:17px;line-height:1.65}
+.book p{line-height:1.9}
+.book .path{margin-top:auto;padding-top:12px}
+.addcard{border-radius:20px;padding:22px;margin:16px auto 0;max-width:780px}
+label.fl{font-size:13px;font-weight:600;color:var(--ink-dim);margin:14px 0 7px}
+input[type="text"],select,textarea,.dd-btn{border-radius:13px}
+.formgrid,.classify-grid{gap:8px 18px}
+.filters{gap:10px;margin:18px 0}
+.rowline{padding:13px 6px;gap:14px}
+.tags{gap:8px}
+.tag{padding:4px 12px;border-radius:99px;font-size:13px}
+.modal{border-radius:22px;padding:26px}
+.toast{border-radius:14px;padding:13px 20px}
+.err,.ok,.notice{border-radius:14px}
+.side{gap:20px}
+nav button{border-radius:13px;min-height:46px}
+.shelf-title{line-height:1.7}
+.meta-table td{padding:10px}
+.docview{line-height:2.1}
+@media (max-width:820px){
+  main{padding:18px 14px 48px}
+  .panel{padding:18px;border-radius:18px}
+  .hero{padding:22px 0 6px}
+  .sec{margin:24px 0 14px}
+  .filters .dd{flex:1 1 44%;max-width:none}
+  .classify-grid{grid-template-columns:1fr}
+  .topbar{justify-content:flex-start}
+}
+@media (prefers-reduced-motion:reduce){
+  .page,.hero,.dd-list{animation:none!important}
+}
+body.light .sec h3{color:#7a5514}
+body.light .sec .orn{color:#a87f3d}
+.btn:disabled,.chip:disabled{opacity:.55}
+body.light .panel h3{color:#4a3512}
