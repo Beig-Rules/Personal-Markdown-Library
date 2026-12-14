@@ -179,7 +179,7 @@ def test_first_run_state_and_wizard_completion(client, tmp_path):
     from backend.app.main import create_app
     app = create_app(data_dir=tmp_path / "fresh", port=8766, token=TOKEN,
                      start_watcher=False)
-    with TestClient(app, base_url="http://127.0.0.1:8766") as c:
+    with TestClient(app, base_url="http://127.0.0.1:8766", headers=HEADERS) as c:
         assert c.get("/api/v1/first-run").json()["needed"] is True
         c.post("/api/v1/first-run/skip", headers=HEADERS)
         assert c.get("/api/v1/first-run").json()["needed"] is False
@@ -196,7 +196,7 @@ def test_diagnostics_and_export_scrubbing(client, tmp_path, library):
     r = client.get("/api/v1/diagnostics")
     assert r.status_code == 200
     d = r.json()
-    assert d["version"] == "1.0.5" and d["db_integrity"] == "ok"
+    assert d["version"] == "1.0.6" and d["db_integrity"] == "ok"
     assert d["index_consistent"] is True
     assert d["counts"]["documents_active"] >= 6
     assert d["recent_errors"]
@@ -217,7 +217,7 @@ def test_diagnostics_and_export_scrubbing(client, tmp_path, library):
 
 def test_system_status_and_autostart_guard(client):
     r = client.get("/api/v1/system/status").json()
-    assert r["version"] == "1.0.5"
+    assert r["version"] == "1.0.6"
     assert "tray_available" in r and "autostart" in r
     import sys
     if not sys.platform.startswith("win"):
@@ -235,7 +235,7 @@ def test_security_on_new_endpoints(client):
         ("POST", "/api/v1/diagnostics/export", None),
         ("POST", "/api/v1/system/autostart", {"enabled": True}),
     ]:
-        r = client.request(method, path, json=body)  # no token
+        r = client.request(method, path, json=body, headers={"x-pml-token": ""})  # no token
         assert r.status_code == 403, (method, path, r.status_code)
     r = client.post("/api/v1/backups", json={},
                     headers={**HEADERS, "host": "127.0.0.1.evil.example:8766"})

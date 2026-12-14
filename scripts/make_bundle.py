@@ -74,7 +74,9 @@ def readme_start(version: str, exe_hash: str) -> str:
 فارسی:
 1. فایل PersonalMarkdownLibrary.exe را دوبار کلیک کنید. هیچ نصب،
    Python، Node یا اینترنتی لازم نیست.
-2. داشبورد خودش در مرورگر باز می‌شود (http://127.0.0.1:8766).
+2. داشبورد خودش در مرورگر باز می‌شود. آدرس را دستی تایپ نکنید؛
+   ورود امن از خود برنامه انجام می‌شود. اگر تبی گفت «وصل نیست»،
+   exe را دوباره اجرا کنید تا داشبورد خودش باز شود.
 3. افزودن فایل یک عمل واحد است: در داشبورد، زیر باکس جستجو کارت
    «افزودن فایل جدید» هست؛ فایل‌های MD را روی آن رها کنید یا رویش
    کلیک کنید. همان لحظه اضافه و قابل جستجو می‌شوند؛ هیچ فرم یا
@@ -134,7 +136,9 @@ def readme_start(version: str, exe_hash: str) -> str:
 English:
 1. Double-click PersonalMarkdownLibrary.exe. No install, Python,
    Node, or internet needed.
-2. The dashboard opens in your browser (http://127.0.0.1:8766).
+2. The dashboard opens in your browser by itself. Do not type the
+   address manually; secure sign-in is handled by the app. If a tab
+   says it is not connected, run the exe again.
 3. Adding files is one action: on the dashboard, right under the
    search box, drop MD files on the "Add a new file" card or click
    it to pick files. They are added and searchable immediately; no

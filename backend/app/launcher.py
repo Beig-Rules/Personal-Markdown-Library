@@ -28,7 +28,7 @@ def _port_free(port: int) -> bool:
             return False
 
 
-def _already_running(lock_file: Path) -> tuple[int, str] | None:
+def _already_running(lock_file: Path) -> tuple[int, str, str] | None:
     """(port, version) of a live instance, or None.
 
     The version matters for updates: launching a newer exe while the
@@ -40,20 +40,26 @@ def _already_running(lock_file: Path) -> tuple[int, str] | None:
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/v1/health", timeout=2) as r:
             body = json.loads(r.read().decode("utf-8", "replace"))
             if r.status == 200 and body.get("status") == "ok" and "documents" in body:
-                return port, str(body.get("version") or info.get("version") or "")
+                return (port, str(body.get("version") or info.get("version") or ""),
+                        str(info.get("token") or ""))
     except Exception:
         return None
     return None
 
 
-def _notice_url(port: int, running_version: str) -> str:
-    """Dashboard URL carrying an already-running notice for the UI."""
+def _notice_url(port: int, running_version: str, token: str = "") -> str:
+    """Dashboard URL carrying an already-running notice for the UI.
+
+    The session token rides in the URL fragment (#token=...), which
+    browsers never send to the server; the dashboard stores it in
+    sessionStorage and strips it from the address bar (v1.0.6)."""
     q = urllib.parse.urlencode({
         "notice": "already-running",
         "running": running_version,
         "launched": APP_VERSION,
     })
-    return f"http://127.0.0.1:{port}/?{q}"
+    frag = f"#token={token}" if token else ""
+    return f"http://127.0.0.1:{port}/?{q}{frag}"
 
 
 def main() -> int:
@@ -90,9 +96,9 @@ def main() -> int:
 
     existing = _already_running(lock_file)
     if existing:
-        port, running_version = existing
+        port, running_version, running_token = existing
         if not no_browser:
-            open_dashboard(_notice_url(port, running_version))
+            open_dashboard(_notice_url(port, running_version, running_token))
         if running_version and running_version != APP_VERSION:
             print(f"Personal Markdown Library {running_version} is already running at "
                   f"http://127.0.0.1:{port}/ — this {APP_VERSION} copy did not start a "
@@ -124,10 +130,18 @@ def main() -> int:
     server = uvicorn.Server(config)
     app.state.shutdown_callback = lambda: setattr(server, "should_exit", True)
 
+    # instance.json lives in the user's app-data folder; it carries
+    # the per-run token so a second launch can open the running
+    # dashboard authenticated via URL fragment.
     lock_file.write_text(json.dumps(
-        {"port": port, "pid": os.getpid(), "version": APP_VERSION}), encoding="utf-8")
-    url = f"http://127.0.0.1:{port}/"
-    print(f"Personal Markdown Library: {url}")
+        {"port": port, "pid": os.getpid(), "version": APP_VERSION,
+         "token": app.state.token}), encoding="utf-8")
+    try:
+        lock_file.chmod(0o600)
+    except OSError:
+        pass
+    url = f"http://127.0.0.1:{port}/#token={app.state.token}"
+    print(f"Personal Markdown Library: http://127.0.0.1:{port}/")  # never print the token URL
     print("Close from the dashboard or Ctrl+C. Closing the browser tab does not stop the app.")
     if not no_browser:
         threading.Timer(1.2, lambda: open_dashboard(url)).start()

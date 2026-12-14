@@ -660,7 +660,7 @@ def trash_document(store: Store, doc_id: str) -> dict:
     if not path.is_file():
         raise OpError(404, {"error": "file_missing"})
     root = Path(lib["root_path"])
-    trash_rel = f"{TRASH_DIR}/{doc_id}/{doc['filename']}"
+    trash_rel = f"{TRASH_DIR}/{_safe_id_component(doc_id)}/{Path(doc['filename']).name}"
     dest = root / trash_rel
     if not is_within(root, dest):  # symlinked .pml-trash must not escape
         raise OpError(400, {"error": "path_escapes_root"})

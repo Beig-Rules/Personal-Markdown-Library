@@ -19,7 +19,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from .config import APP_VERSION
-from .operations import OpError, audit
+from .operations import OpError, _safe_id_component, audit
 from .store import DEFAULT_EXCLUSIONS, EXTENSIONS, Store, is_within, now_iso
 
 FORMAT_VERSION = 1
@@ -219,7 +219,9 @@ class BackupManager:
             doc_count = 0
             if include_documents:
                 for lib, src, rel in self._document_files(root):
-                    dst = folder / "documents" / lib["id"] / rel
+                    dst = folder / "documents" / _safe_id_component(lib["id"]) / rel
+                    if not is_within(folder, dst):
+                        continue  # crafted rel/id must never escape the backup
                     _atomic_copy(src, dst)
                     record(dst, "document", library_id=lib["id"], rel_path=rel)
                     doc_count += 1

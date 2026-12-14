@@ -189,7 +189,7 @@ def test_bad_host_and_origin_and_token(client):
     assert client.get("/api/v1/health", headers={"host": "127.0.0.1.evil.example"}).status_code == 403
     assert client.post("/api/v1/search", json={"query": "x"},
                        headers={**HEADERS, "origin": "http://evil.example"}).status_code == 403
-    assert client.post("/api/v1/search", json={"query": "x"}).status_code == 403
+    assert client.post("/api/v1/search", json={"query": "x"}, headers={"x-pml-token": ""}).status_code == 403
     assert client.post("/api/v1/search", json={"query": "x"},
                        headers={"x-pml-token": "wrong"}).status_code == 403
     r = client.get("/api/v1/health")
@@ -280,9 +280,10 @@ def test_pick_folder_headless_clean_error(client):
     assert r.status_code == 501
 
 
-def test_frontend_served_with_token_injection(client):
+def test_frontend_served_without_token_in_html(client):
+    # v1.0.6: token rides the URL fragment, never served HTML.
     r = client.get("/")
     if r.status_code == 200:
-        assert "__PML_TOKEN__" in r.text
+        assert "__PML_TOKEN__" not in r.text
     else:
         assert r.status_code == 503  # frontend not built in this environment

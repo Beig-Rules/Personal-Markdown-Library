@@ -4,7 +4,7 @@
 // short-lived code for the extension and offers copy/download
 // fallbacks that need no extension.
 import { useEffect, useState } from 'react';
-import { api, post, Doc } from './api';
+import { api, post, downloadFile, Doc } from './api';
 import { friendlyError } from './errors';
 import { Icon } from './icons';
 
@@ -135,8 +135,10 @@ export function ExtensionActivate({ lang, say, setError }: {
                   say(t.pathCopied);
                 } catch { setError(status?.extension_path ?? ''); }
               }}>{t.copyPath}</button>
-            <a className="chip" href="/api/v1/extension.zip" download
-              style={{ textDecoration: 'none' }}>{t.downloadExt}</a>
+            <button className="chip" onClick={async () => {
+              try { await downloadFile('/api/v1/extension.zip', 'PersonalMarkdownLibrary-Extension.zip'); }
+              catch (e: any) { setError(friendlyError(e, lang)); }
+            }}>{t.downloadExt}</button>
           </div>
         </div>
       )}
@@ -169,8 +171,10 @@ export function InjectPanel({ doc, markdown, lang, say, setError }: {
             setCode(r.code);
           } catch (e: any) { setError(friendlyError(e, lang)); }
         }}>{t.makeCode}</button>
-        <a className="btn ghost" href="/api/v1/extension.zip" download>
-          {t.downloadExt}</a>
+        <button className="btn ghost" onClick={async () => {
+          try { await downloadFile('/api/v1/extension.zip', 'PersonalMarkdownLibrary-Extension.zip'); }
+          catch (e: any) { setError(friendlyError(e, lang)); }
+        }}>{t.downloadExt}</button>
       </div>
       {code && (
         <div className="new-term-row" style={{ marginTop: 14 }}>

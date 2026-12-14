@@ -291,10 +291,10 @@ def test_audit_log_records_operations(client):
 def test_new_endpoints_require_token_and_host(client):
     doc_id = _doc_id(client, "wp-security.md")
     assert client.put(f"/api/v1/documents/{doc_id}/content",
-                      json={"content": "x", "base_hash": "y"}).status_code == 403
+                      json={"content": "x", "base_hash": "y"}, headers={"x-pml-token": ""}).status_code == 403
     assert client.post("/api/v1/documents", json={
-        "library_id": client.library["id"], "filename": "a.md"}).status_code == 403
-    assert client.post(f"/api/v1/documents/{doc_id}/trash").status_code == 403
+        "library_id": client.library["id"], "filename": "a.md"}, headers={"x-pml-token": ""}).status_code == 403
+    assert client.post(f"/api/v1/documents/{doc_id}/trash", headers={"x-pml-token": ""}).status_code == 403
     r = client.get("/api/v1/trash", headers={"host": "127.0.0.1.evil.example:8766"})
     assert r.status_code == 403
     r = client.post(f"/api/v1/documents/{doc_id}/archive",

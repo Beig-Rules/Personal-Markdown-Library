@@ -75,10 +75,18 @@ jobs:
             if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force }
             throw "exe smoke test failed"
           }
-          # Dashboard HTML must be served (frontend bundle + token injection).
+          # Dashboard HTML must be served and must NOT contain the
+          # session token (v1.0.6: token rides the URL fragment).
           $html = (Invoke-WebRequest "http://127.0.0.1:8766/").Content
-          if ($html -notmatch "__PML_TOKEN__") {
-            Stop-Process -Id $p.Id -Force; throw "dashboard HTML missing token injection"
+          if ($html -match "__PML_TOKEN__") {
+            Stop-Process -Id $p.Id -Force; throw "dashboard HTML leaks session token"
+          }
+          # Unauthenticated API reads must be refused.
+          try {
+            Invoke-RestMethod "http://127.0.0.1:8766/api/v1/documents" | Out-Null
+            Stop-Process -Id $p.Id -Force; throw "unauthenticated API read was allowed"
+          } catch {
+            if ($_.Exception.Response.StatusCode.value__ -ne 403) { throw }
           }
           Stop-Process -Id $p.Id -Force
       - name: Package one-folder zip
@@ -140,8 +148,8 @@ jobs:
           Write-Host "single-file health ok: $ok version: $($health.version)"
           if (-not $ok) { Stop-Process -Id $p.Id -Force; throw "single-file exe smoke test failed" }
           $html = (Invoke-WebRequest "http://127.0.0.1:8766/").Content
-          if ($html -notmatch "__PML_TOKEN__") {
-            Stop-Process -Id $p.Id -Force; throw "single-file dashboard HTML missing token injection"
+          if ($html -match "__PML_TOKEN__") {
+            Stop-Process -Id $p.Id -Force; throw "single-file dashboard HTML leaks session token"
           }
           Stop-Process -Id $p.Id -Force
       - name: Package artifacts + SHA-256

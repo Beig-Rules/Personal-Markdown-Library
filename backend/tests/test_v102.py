@@ -17,7 +17,7 @@ def fresh(tmp_path):
     """A brand-new install: no library registered (the user's screenshot)."""
     app = create_app(data_dir=tmp_path / "data", port=8766, token=TOKEN,
                      start_watcher=False, reconcile_interval=3600)
-    with TestClient(app, base_url="http://127.0.0.1:8766") as c:
+    with TestClient(app, base_url="http://127.0.0.1:8766", headers=HEADERS) as c:
         c.app_ref = app
         yield c
 
@@ -324,7 +324,7 @@ def test_every_state_changing_route_requires_token(fresh):
             for part in path.split("/"):
                 if part.startswith("{"):
                     url = url.replace(part, "x")
-            r = fresh.request(method, url, json={})
+            r = fresh.request(method, url, json={}, headers={"x-pml-token": ""})
             assert r.status_code == 403, (method, url, r.status_code, r.text[:120])
             checked += 1
     assert checked >= 40, checked

@@ -4,7 +4,7 @@ import { markdown } from '@codemirror/lang-markdown';
 import { languages } from '@codemirror/language-data';
 import { keymap } from '@codemirror/view';
 import { Prec } from '@codemirror/state';
-import { api, post, put, Doc } from './api';
+import { api, post, put, assetUrl, Doc } from './api';
 import { strings, Lang } from './manage';
 import { friendlyError } from './errors';
 
@@ -161,7 +161,7 @@ export function EditorPage({ docId, lang, onBack, say, setError }: {
         <div className="panel editor-host" ref={hostRef} dir={lang === 'fa' ? 'rtl' : 'ltr'} />
         <div className="panel">
           <h3>{s.preview}</h3>
-          <div className="docview" dangerouslySetInnerHTML={{ __html: previewHtml }} />
+          <div className="docview" dangerouslySetInnerHTML={{ __html: assetUrl(previewHtml) }} />
         </div>
       </div>
     </div>

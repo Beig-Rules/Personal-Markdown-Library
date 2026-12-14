@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { api, post, put, uploadFiles, Library } from './api';
+import { api, post, put, uploadFiles, downloadFile, Library } from './api';
 import { friendlyError } from './errors';
 import { Icon, BrowseButton } from './icons';
 import { Dropdown } from './dropdown';
@@ -273,8 +273,7 @@ export function DiagnosticsPanel({ lang, say, setError }: any) {
         <button className="btn ghost" onClick={async () => {
           try {
             const r = await post('/api/v1/diagnostics/export');
-            const a = document.createElement('a');
-            a.href = r.download_url; a.download = r.filename; a.click();
+            await downloadFile(r.download_url, r.filename);
             say('✨');
           } catch (e: any) { setError(friendlyError(e, lang)); }
         }}>{t.exportDiag}</button>

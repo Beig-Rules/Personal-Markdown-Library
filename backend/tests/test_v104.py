@@ -131,7 +131,7 @@ def test_decisions_survive_rebuild_and_restart(client):
 def test_decision_all_requires_token_and_valid_decision(client):
     wp = _doc(client, "wp-security.md")
     r = client.post(f"/api/v1/documents/{wp['id']}/suggestions/decision-all",
-                    json={"decision": "accepted"})
+                    json={"decision": "accepted"}, headers={"x-pml-token": ""})
     assert r.status_code in (401, 403)
     r = client.post(f"/api/v1/documents/{wp['id']}/suggestions/decision-all",
                     json={"decision": "maybe"}, headers=HEADERS)
@@ -171,14 +171,16 @@ def test_launch_and_shortcut_use_dedicated_profile(client, monkeypatch, tmp_path
                                            "http://127.0.0.1:8766/")
     assert shortcut is not None
     content = shortcut.read_text(encoding="utf-8")
-    assert "--user-data-dir=" in content and "chrome-profile" in content
-    assert "--load-extension=" in content
+    # Shortcut launches the app itself with --chrome (never a URL:
+    # dashboard URLs carry the rotating session token since v1.0.6).
+    assert "--chrome" in content
+    assert "127.0.0.1" not in content and "token" not in content
     # Status reports the dedicated profile; open-extensions-page is
     # token-guarded and launches chrome://extensions in that profile.
     status = client.get("/api/v1/extension/status").json()
     assert status["mode"] == "dedicated-profile"
     assert status["profile"].endswith("chrome-profile")
-    assert client.post("/api/v1/extension/open-extensions-page").status_code == 403
+    assert client.post("/api/v1/extension/open-extensions-page", headers={"x-pml-token": ""}).status_code == 403
     r = client.post("/api/v1/extension/open-extensions-page", headers=HEADERS)
     assert r.status_code == 200, r.text
     assert launched["argv"][-1] == "chrome://extensions"

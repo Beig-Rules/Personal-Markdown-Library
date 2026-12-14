@@ -324,3 +324,23 @@ CI; both verified by the Windows runner on every release.
 Backend and frontend counts are stated in the release report;
 suites must be green locally and on the Windows runner before the
 bundle is delivered.
+
+## v1.0.6 addendum — the two mediums from the full backend audit
+
+The independent full-backend audit (86 routes enumerated, all 16
+backend modules read) reported after v1.0.5 shipped. Its two medium
+findings are fixed in v1.0.6 (see CHANGELOG): (1) GET routes were
+tokenless and the token was injected into served HTML — now every
+/api/* route requires the token and it bootstraps via URL fragment
+only; (2) crafted-DB library/document IDs could become path
+components in backup/trash — now sanitized with containment checks,
+regression-tested. Its performance notes (dimension-filter
+materialisation, health-report per-row metadata, inbox suggestion
+text loading) are also addressed. Remaining accepted lows unchanged:
+announce status spoofing (status-only), inject code reuse within its
+10-minute window, PML_DEV session endpoint (never set in packaged
+builds), no request-body size caps beyond per-file/content checks
+(local token-holder only), TOCTOU symlink races inherent to the
+design. The targeted re-audit confirmed no high/critical findings:
+SQL injection, path traversal (normal inputs), XSS rendering and
+secrets scans all clean.

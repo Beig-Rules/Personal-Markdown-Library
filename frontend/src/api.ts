@@ -15,7 +15,36 @@ export interface Library {
 
 declare global { interface Window { __PML_TOKEN__?: string } }
 
-let token: string | null = typeof window !== 'undefined' ? window.__PML_TOKEN__ ?? null : null;
+// Session token bootstrap (v1.0.6): the launcher opens the dashboard
+// with #token=<per-run token> in the URL fragment (never sent to the
+// server, never in served HTML). We stash it in sessionStorage and
+// strip it from the address bar immediately.
+function bootstrapToken(): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const m = window.location.hash.match(/token=([^&]+)/);
+    if (m) {
+      const t = decodeURIComponent(m[1]);
+      sessionStorage.setItem('pml-token', t);
+      history.replaceState(null, '', window.location.pathname + window.location.search);
+      return t;
+    }
+    return sessionStorage.getItem('pml-token') ?? window.__PML_TOKEN__ ?? null;
+  } catch { return null; }
+}
+let token: string | null = bootstrapToken();
+export const hasToken = () => !!token;
+export const assetUrl = (html: string): string =>
+  token ? html.replace(/src="(\/api\/v1\/documents\/[^"]*\/asset\?[^"]*)"/g,
+    (_m, u) => `src="${u}&t=${encodeURIComponent(token as string)}"`) : html;
+export async function downloadFile(path: string, filename: string): Promise<void> {
+  const r = await fetch(path, { headers: { 'X-PML-Token': await ensureToken() } });
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  const blob = await r.blob();
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = filename; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
 
 async function ensureToken(force = false): Promise<string> {
   if (token && !force) return token;
@@ -29,10 +58,10 @@ async function ensureToken(force = false): Promise<string> {
 export async function api<T = any>(path: string, init: RequestInit = {}): Promise<T> {
   const method = (init.method ?? 'GET').toUpperCase();
   const headers: Record<string, string> = { ...(init.headers as Record<string, string> ?? {}) };
-  if (method !== 'GET') headers['X-PML-Token'] = await ensureToken();
+  headers['X-PML-Token'] = await ensureToken();
   if (init.body && typeof init.body === 'string') headers['Content-Type'] = 'application/json';
   let r = await fetch(path, { ...init, headers });
-  if (r.status === 403 && method !== 'GET') {
+  if (r.status === 403) {
     // Backend restarted -> per-run token rotated. In dev the session
     // endpoint hands out the new token; packaged builds inject it in
     // HTML, so one reload is the recovery there.

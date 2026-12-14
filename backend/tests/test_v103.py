@@ -41,7 +41,7 @@ def test_already_running_reports_version(tmp_path, monkeypatch):
         launcher.urllib.request, "urlopen",
         lambda url, timeout=2: _Resp(
             {"status": "ok", "documents": 3, "version": "1.0.2"}))
-    assert launcher._already_running(lock) == (8766, "1.0.2")
+    assert launcher._already_running(lock)[:2] == (8766, "1.0.2")
 
 
 def test_already_running_none_when_dead(tmp_path, monkeypatch):
@@ -147,7 +147,7 @@ from backend.app.main import create_app
 def fresh(tmp_path):
     app = create_app(data_dir=tmp_path / "data", port=8766, token=TOKEN,
                      start_watcher=False, reconcile_interval=3600)
-    with TestClient(app, base_url="http://127.0.0.1:8766") as c:
+    with TestClient(app, base_url="http://127.0.0.1:8766", headers=HEADERS) as c:
         yield c
 
 
@@ -208,7 +208,7 @@ def test_invalid_new_term_friendly_error(fresh):
 def test_inject_token_flow(fresh):
     doc_id = _import_one(fresh, "inject-me.md", "# سند اینجکت\n\nمتن کامل سند.\n")
     # Minting a code requires the main session token.
-    r = fresh.post(f"/api/v1/documents/{doc_id}/inject-token")
+    r = fresh.post(f"/api/v1/documents/{doc_id}/inject-token", headers={"x-pml-token": ""})
     assert r.status_code == 403
     r = fresh.post(f"/api/v1/documents/{doc_id}/inject-token", headers=HEADERS)
     assert r.status_code == 200, r.text
@@ -280,7 +280,7 @@ def test_extension_status_announce_activate(fresh, monkeypatch, tmp_path):
     assert r.status_code == 200
     assert fresh.get("/api/v1/extension/status").json()["active"] is True
     # Activate requires the main token.
-    assert fresh.post("/api/v1/extension/activate").status_code == 403
+    assert fresh.post("/api/v1/extension/activate", headers={"x-pml-token": ""}).status_code == 403
     # With a fake chrome binary it launches via argv and shortcuts.
     # A real executable on every OS (a shell script is not a valid
     # Win32 application); its arguments are ignored for this test.

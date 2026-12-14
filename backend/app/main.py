@@ -299,12 +299,28 @@ def create_app(data_dir: Path | None = None, port: int | None = None,
                     ok.add(f"http://{h}:{host_port}")
             if origin not in ok:
                 return _forbidden("forbidden origin")
-        # Extension announce is status-only (no data read/write) and
-        # comes from a content script that must never see the token.
-        announce = (request.method == "POST"
-                    and request.url.path == "/api/v1/extension/announce")
-        if request.method in STATE_CHANGING and not announce:
+        # Token required on EVERY /api/* route (v1.0.6 audit): reads
+        # included. Exemptions are capability/status only: health
+        # (launcher/single-instance probe), inject code fetch (the
+        # short-lived code is the capability), extension announce
+        # (status-only, content script must never see the token) and
+        # the dev-only session endpoint (404 unless PML_DEV=1).
+        # The token reaches the dashboard via URL fragment from the
+        # launcher (#token=...), never injected into served HTML, so
+        # a local caller fetching / cannot extract it.
+        path = request.url.path
+        exempt = (
+            path == "/api/v1/health"
+            or path == "/api/v1/session"
+            or inject_fetch
+            or (request.method == "POST"
+                and path == "/api/v1/extension/announce"))
+        if path.startswith("/api/") and not exempt:
             supplied = request.headers.get("x-pml-token", "")
+            # <img> asset loads cannot set headers; the dashboard
+            # appends ?t=<token> only for the asset endpoint.
+            if not supplied and path.endswith("/asset"):
+                supplied = request.query_params.get("t", "")
             if not secrets.compare_digest(supplied.encode("utf-8", "replace"),
                                           app.state.token.encode()):
                 return _forbidden("missing or invalid token")
@@ -343,7 +359,7 @@ def create_app(data_dir: Path | None = None, port: int | None = None,
 
     @app.get("/api/v1/session")
     def session():
-        # Dev only: production injects the token into the served HTML.
+        # Dev only: production passes the token via URL fragment.
         # Leaving this on in the packaged app would hand the per-run token
         # to any local process that asks.
         if os.environ.get("PML_DEV") != "1":
@@ -612,10 +628,22 @@ def create_app(data_dir: Path | None = None, port: int | None = None,
                     f" ORDER BY {order} LIMIT ? OFFSET ?",
                     [*args, limit, offset]).fetchall()
             return {"total": total, "documents": store.doc_dicts(rows)}
+        # Candidate prefilter (v1.0.6): dimension filters resolve via
+        # doc_meta first so only matching documents are materialised;
+        # _passes_filters still decides exact effective-meta semantics.
+        cand_where = list(where)
+        cand_args = list(args)
+        for key, val in active.items():
+            values = val if isinstance(val, list) else [val]
+            for v in values:
+                cand_where.append(
+                    "EXISTS (SELECT 1 FROM doc_meta m WHERE m.document_id=documents.id"
+                    " AND m.key=? AND m.value=?)")
+                cand_args += [key, v]
         with store.lock:
             rows = store.conn.execute(
-                f"SELECT * FROM documents WHERE {' AND '.join(where)} ORDER BY {order}",
-                args).fetchall()
+                f"SELECT * FROM documents WHERE {' AND '.join(cand_where)} ORDER BY {order}",
+                cand_args).fetchall()
         docs = store.doc_dicts(rows)
         from .search import _passes_filters
         docs = [d for d in docs if _passes_filters(d, active)]
@@ -746,12 +774,12 @@ def create_app(data_dir: Path | None = None, port: int | None = None,
         prepared extension loaded, opening the dashboard, and drop a
         desktop shortcut for day-to-day use. Chrome cannot be silently
         permanently installed into from an exe (see extension.py)."""
-        url = f"http://127.0.0.1:{app.state.port}/"
+        url = f"http://127.0.0.1:{app.state.port}/#token={app.state.token}"
         try:
             result = ext_mod.launch_chrome_with_extension(data_dir, url)
         except FileNotFoundError as e:
             raise HTTPException(404, str(e))
-        shortcut = ext_mod.create_desktop_shortcut(data_dir, url)
+        shortcut = ext_mod.create_desktop_shortcut(data_dir)
         result["shortcut"] = str(shortcut) if shortcut else None
         return result
 
@@ -1042,17 +1070,17 @@ def create_app(data_dir: Path | None = None, port: int | None = None,
                 " GROUP BY content_hash HAVING c>1").fetchall()
             duplicates = []
             for r in dup_rows:
-                docs = [store.doc_dict(x) for x in store.conn.execute(
+                docs = store.doc_dicts(store.conn.execute(
                     "SELECT * FROM documents WHERE content_hash=? AND status='active'",
-                    (r["content_hash"],)).fetchall()]
+                    (r["content_hash"],)).fetchall())
                 duplicates.append({"content_hash": r["content_hash"], "documents": docs})
-            missing = [store.doc_dict(r) for r in store.conn.execute(
-                "SELECT * FROM documents WHERE status='missing' ORDER BY title LIMIT 200").fetchall()]
+            missing = store.doc_dicts(store.conn.execute(
+                "SELECT * FROM documents WHERE status='missing' ORDER BY title LIMIT 200").fetchall())
             broken = [dict(r) for r in store.conn.execute(
                 "SELECT l.raw_target, d.id AS document_id, d.title, d.rel_path FROM links l"
                 " JOIN documents d ON d.id=l.document_id WHERE l.broken=1 AND d.status='active' LIMIT 200").fetchall()]
-            warnings = [store.doc_dict(r) for r in store.conn.execute(
-                "SELECT * FROM documents WHERE status='active' AND warnings_json!='[]' LIMIT 200").fetchall()]
+            warnings = store.doc_dicts(store.conn.execute(
+                "SELECT * FROM documents WHERE status='active' AND warnings_json!='[]' LIMIT 200").fetchall())
             events = [dict(r) for r in store.conn.execute(
                 "SELECT * FROM health_events WHERE status='open' ORDER BY id DESC LIMIT 100").fetchall()]
             for e in events:
@@ -1228,12 +1256,9 @@ def create_app(data_dir: Path | None = None, port: int | None = None,
             return FileResponse(candidate)
         index = dist / "index.html"
         if index.exists():
-            html = index.read_text(encoding="utf-8")
-            nonce = getattr(request.state, "csp_nonce", "")
-            inject = (f'<script nonce="{nonce}">'
-                      f'window.__PML_TOKEN__={json.dumps(app.state.token)};</script>')
-            html = html.replace("</head>", inject + "</head>", 1) if "</head>" in html else inject + html
-            return HTMLResponse(html)
+            # No token in served HTML (v1.0.6): the launcher passes it
+            # in the URL fragment, which never reaches the server.
+            return HTMLResponse(index.read_text(encoding="utf-8"))
         return HTMLResponse(
             "<h1>Personal Markdown Library</h1><p>Frontend not built yet. "
             "Run <code>npm run build</code> in frontend/.</p>", status_code=503)

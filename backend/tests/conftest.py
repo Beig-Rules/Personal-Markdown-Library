@@ -54,7 +54,8 @@ def library(tmp_path):
 def client(tmp_path, library):
     app = create_app(data_dir=tmp_path / "data", port=8766, token=TOKEN,
                      start_watcher=False, reconcile_interval=3600)
-    with TestClient(app, base_url="http://127.0.0.1:8766") as c:
+    with TestClient(app, base_url="http://127.0.0.1:8766",
+                    headers=HEADERS) as c:
         r = c.post("/api/v1/libraries", json={"path": str(library)}, headers=HEADERS)
         assert r.status_code == 200, r.text
         c.library = r.json()["library"]

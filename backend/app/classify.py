@@ -560,7 +560,7 @@ def suggestions_for(store: Store, doc_id: str) -> list[dict]:
         raise KeyError(doc_id)
     with store.lock:
         sections = store.conn.execute(
-            "SELECT heading_path, text_norm FROM sections WHERE document_id=? ORDER BY idx",
+            "SELECT heading_path, substr(text_norm,1,4000) AS text_norm FROM sections WHERE document_id=? ORDER BY idx LIMIT 40",
             (doc_id,)).fetchall()
         # Both accepted and rejected decisions are permanent for this
         # document: a decided suggestion must never be shown again,

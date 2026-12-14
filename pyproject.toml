@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "personal-markdown-library"
-version = "1.0.5"
+version = "1.0.6"
 description = "Local-first Markdown library: discovery, safe editing/management, deep classification, backup/restore, Persian/English search"
 requires-python = ">=3.11"
 dependencies = [
@@ -30,5 +30,5 @@ testpaths = ["backend/tests"]
 target-version = "py311"
 
 [tool.ruff.lint]
-# Audit v1.0.5 gate: pyflakes + syntax errors + import order.
+# Audit v1.0.6 gate: pyflakes + syntax errors + import order.
 select = ["F", "E9", "I"]

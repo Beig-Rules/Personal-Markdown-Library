@@ -91,7 +91,7 @@ def test_every_state_changing_route_requires_token(client):
             if route.path == "/api/v1/extension/announce":
                 continue  # status-only, token-exempt by design
             path = re.sub(r"\{[^}]+\}", "x", route.path)
-            r = client.request(method, path, json={})
+            r = client.request(method, path, json={}, headers={"x-pml-token": ""})
             assert r.status_code == 403, f"{method} {path} -> {r.status_code}"
             checked += 1
     assert checked >= 40

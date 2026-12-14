@@ -275,11 +275,11 @@ def test_v03_endpoints_require_token_and_audit(client):
          {"dimension": "type", "value": "guide", "decision": "rejected"}),
         ("POST", f"/api/v1/documents/{wp['id']}/classify", {"tags": []}),
     ]:
-        r = client.request(method, path, json=body)
+        r = client.request(method, path, json=body, headers={"x-pml-token": ""})
         assert r.status_code == 403, (method, path, r.status_code)
     client.post("/api/v1/taxonomy/task", json={"value": "audit-check"}, headers=HEADERS)
     _classify(client, wp["id"], type="checklist")
     actions = [e["action"] for e in client.get("/api/v1/audit-log").json()["entries"]]
     assert "taxonomy_add" in actions and "classify" in actions
     health = client.get("/api/v1/health").json()
-    assert health["version"] == "1.0.5"
+    assert health["version"] == "1.0.6"

@@ -1,5 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { api, post, put, del, uploadFiles, Doc, Library } from './api';
+import { api, post, put, del, uploadFiles, assetUrl, hasToken, Doc, Library } from './api';
 import { friendlyError } from './errors';
 import { Icon, BrowseButton } from './icons';
 import { CreateDialog, MoveDialog, FrontmatterDialog, HistoryPanel, TrashPage, strings } from './manage';
@@ -437,6 +437,12 @@ export default function App() {
             <button className="chip" onClick={() => setPalette(true)}><Icon name="search" size={16} />{t.palette} <span className="kbd">Ctrl K</span></button>
             <button className="chip" title={t.shutdownGuide} onClick={shutdownApp}><Icon name="x" size={16} />{t.shutdown}</button>
           </div>
+          {!hasToken() && (
+            <div className="notice" role="alert">
+              {lang === 'fa'
+                ? 'این تب به برنامه وصل نیست. برای ورود امن، فایل PersonalMarkdownLibrary.exe را دوباره اجرا کن تا داشبورد خودش باز شود؛ آدرس را دستی تایپ نکن.'
+                : 'This tab is not connected to the app. Run PersonalMarkdownLibrary.exe again so the dashboard opens itself; do not type the address manually.'}
+            </div>)}
           {error && <div className="err" role="alert">{error}</div>}
           {runNotice && (
             <div className="notice" role="status">
@@ -995,7 +1001,7 @@ function DocumentPage({ doc, content, t, lang, query, libraries, onBack, onOpen,
             if (hit) onOpen(hit); else say('🔗؟');
           } catch (err: any) { setError(friendlyError(err, lang)); }
         }}
-        dangerouslySetInnerHTML={{ __html: content.html }} />
+        dangerouslySetInnerHTML={{ __html: assetUrl(content.html) }} />
       {(doc.related ?? []).length > 0 && (
         <>
           <div className="sec"><span className="orn">✦</span><h3>{t.related}</h3><div className="rule"></div></div>

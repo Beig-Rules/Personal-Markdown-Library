@@ -145,33 +145,31 @@ def launch_chrome_with_extension(data_dir: Path, url: str) -> dict:
             "profile": str(profile), "mode": "dedicated-profile"}
 
 
-def create_desktop_shortcut(data_dir: Path, url: str) -> Path | None:
-    """User-visible desktop launcher (Windows .cmd; argv-quoted paths).
+def create_desktop_shortcut(data_dir: Path, url: str | None = None) -> Path | None:
+    """User-visible desktop launcher: runs THIS app with --chrome.
 
-    Day-to-day use becomes one double-click: Chrome opens with the
-    extension loaded on the dashboard. The Inno installer also adds a
-    proper .lnk to the app exe with --chrome."""
-    chrome = find_chrome()
-    ext = prepare_extension(data_dir)
-    if chrome is None or ext is None:
-        return None
-    profile = profile_dir(data_dir)
-    profile.mkdir(parents=True, exist_ok=True)
+    The shortcut must never embed a dashboard URL: since v1.0.6 the
+    URL carries the per-run session token in its fragment, which
+    rotates every launch. Launching the exe with --chrome goes
+    through the launcher, which opens the (possibly already running)
+    dashboard authenticated. The Inno installer also adds a proper
+    .lnk to the app exe with --chrome."""
+    if getattr(sys, "frozen", False):
+        argv = [sys.executable, "--chrome"]
+    else:
+        argv = [sys.executable, "-m", "backend.app", "--chrome"]
     if sys.platform.startswith("win"):
         desktop = Path.home() / "Desktop"
         if not desktop.exists():
             desktop = Path(os.environ.get("USERPROFILE", str(Path.home()))) / "Desktop"
         shortcut = desktop / "Personal Markdown Library — Chrome.cmd"
-        content = ("@echo off\r\n"
-                   f'start "" "{chrome}" --user-data-dir="{profile}" '
-                   f'--no-first-run --no-default-browser-check '
-                   f'--load-extension="{ext}" "{url}"\r\n')
+        cmd = " ".join(f'"{a}"' for a in argv)
+        content = f"@echo off\r\nstart \"\" {cmd}\r\n"
     else:
         desktop = Path.home() / "Desktop"
         shortcut = desktop / "Personal Markdown Library — Chrome.sh"
-        content = (f'#!/bin/sh\nexec "{chrome}" --user-data-dir="{profile}" '
-                   f'--no-first-run --no-default-browser-check '
-                   f'--load-extension="{ext}" "{url}"\n')
+        cmd = " ".join(f'"{a}"' for a in argv)
+        content = f"#!/bin/sh\nexec {cmd}\n"
     try:
         desktop.mkdir(parents=True, exist_ok=True)
         shortcut.write_text(content, encoding="utf-8")

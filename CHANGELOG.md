@@ -1,5 +1,34 @@
 # Changelog
 
+## 1.0.6 — audit-medium fixes: token on every API route, crafted-ID paths
+
+The full backend audit report (86 routes enumerated) landed after
+v1.0.5 shipped and carried two medium findings; both are fixed here
+so the delivered file is the fully audited one.
+
+- **Token on every /api/* route, reads included.** Previously only
+  state-changing routes required the session token and the token was
+  injected into served HTML, so any local process could read document
+  contents or extract the token. Now the launcher passes the token in
+  the URL fragment (`#token=...`, never sent to the server, never in
+  HTML); the dashboard stores it in sessionStorage and strips it from
+  the address bar. Exemptions are capability/status only: health
+  probe, short-lived inject code fetch, extension announce. A tab
+  opened without the token shows clear fa/en guidance to re-run the
+  exe. Desktop shortcut launches the exe with --chrome (never a URL,
+  so no rotating token is baked into a shortcut file). CI smoke tests
+  assert the token is absent from HTML and unauthenticated reads 403.
+- **Crafted-DB IDs cannot become path components** in backup document
+  copies (sanitized component + containment check) or trash
+  (sanitized component + basename filename), matching the existing
+  recovery-copy invariant.
+- **Performance**: dimension-filtered document lists prefilter via
+  doc_meta EXISTS before materialising; health report uses batched
+  metadata; suggestion engine caps section text in SQL.
+- Tests: backend 140 (3 new), frontend 14; live walkthrough with
+  fragment bootstrap: dashboard loads, fragment stripped, no-token
+  guidance shown, zero console errors.
+
 ## 1.0.5 — full final audit: functions, callbacks, syntax, page speed, pipelines, dependencies
 
 User instruction (14 Dec 2026): before final delivery, audit everything
