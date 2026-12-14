@@ -7,8 +7,8 @@
 مجوزها، اسرار و داده‌ی شخصی) در ۱۴ دسامبر ۲۰۲۶ انجام شد و نسخه به 1.0.1
 رسید. دو یافته‌ی بحرانی (XSS ذخیره‌شده از زبان بلوک کد در پیش‌نمایش، و
 کرش exe ویندوز به‌خاطر ورودی نسبی PyInstaller) و همه‌ی یافته‌های مهم رفع و
-با ۱۹ تست رگرسیون دوباره سنجیده شدند؛ یافته‌ی بحرانی/مهم بازی نمانده.
-تست‌ها: بک‌اند ۸۸ پاس، فرانت‌اند ۶ پاس + تایپ‌چک + بیلد تولیدی. سرعت
+با ۲۲ تست رگرسیون دوباره سنجیده شدند؛ یافته‌ی بحرانی/مهم بازی نمانده.
+تست‌ها: بک‌اند ۹۱ پاس، فرانت‌اند ۶ پاس + تایپ‌چک + بیلد تولیدی. سرعت
 (کورپوس مصنوعی): اسکن ۱۰٬۰۰۰ سند ۲۳٫۴ ثانیه، جستجو میانه ۱۱۶ و p95
 برابر ۱۸۵ میلی‌ثانیه، ایندکس افزایشی ۱۲۰ میلی‌ثانیه، شروع تا health
 حدود ۱٫۱ ثانیه. اسکن اسرار و داده‌ی شخصی تمیز بود. جزئیات کامل و اعداد
@@ -101,7 +101,7 @@ notes). No decorative controls found; every UI control is wired to a
 backend operation.
 
 ## Test results (exact, after fixes)
-- Backend: **88 passed** (69 at v1.0 + 19 audit regression tests in
+- Backend: **91 passed** (69 at v1.0 + 22 audit regression tests in
   `backend/tests/test_audit.py`).
 - Frontend: **6 passed** (Vitest), typecheck clean, production build
   succeeds (main ~217 kB / gzip ~67 kB; editor chunk lazy).
@@ -119,12 +119,43 @@ backend operation.
 - DB integrity check: ok; index consistency: verified by rebuild
   equivalence tests and diagnostics endpoint.
 
-## Launch steps after this report
-Private GitHub repo `Beig-Rules/Personal-Markdown-Library`, source
-upload via API, GitHub Actions Windows build (one-folder + single-file
-exe + installer, health + dashboard smoke tests), Release v1.0.1 with
-exe/installer/zip + SHA256SUMS.txt, read-back verification, and a
-final user zip containing the ready single-file exe at top level.
+## Launch outcome (14 Dec 2026, read back from GitHub API)
+- Repo: https://github.com/Beig-Rules/Personal-Markdown-Library
+  (`private=true`, default branch `main`, 68 source files).
+- Workflow run 49253984837: **success** — frontend build+tests,
+  backend 91 tests on Windows, one-folder exe smoke test, installer,
+  single-file exe smoke test, Release creation. (Two earlier runs
+  exposed Windows-only test issues and a windowed-exe stdout crash;
+  all fixed and retested.)
+- Release: https://github.com/Beig-Rules/Personal-Markdown-Library/releases/tag/v1.0.1
+  Assets: PersonalMarkdownLibrary.exe 23,377,875 bytes
+  (SHA-256 b3dee6c4eaef4dcbac6ee99dcfc9e66b3b1eec573da3fb9a6a759ee8e194788e),
+  PersonalMarkdownLibrary-Setup-1.0.1.exe 20,162,777 bytes,
+  PersonalMarkdownLibrary-windows-folder.zip 23,966,126 bytes,
+  SHA256SUMS.txt. Downloaded exe hash matches SHA256SUMS.txt and the
+  API asset digest.
+- Final user zip `personal-markdown-library-v1.0.1-windows.zip`
+  contains the ready single-file exe at top level + README-START.
+
+
+- Untrusted-backup/DB hardening (second-opinion audit): manifest must
+  declare format v1 and list `app/library.db` with matching hash
+  (`files: []` no longer verifies an arbitrary DB); document restore
+  accepts Markdown paths inside the root only (no `.git/hooks`, no
+  executables, no trash/archive internals), preview containment-checked;
+  DB-derived path components (recovery/history/trash) are sanitized or
+  shape-validated; open-external is Markdown-only; non-ASCII token
+  headers return 403 (not 500); security headers + `Cache-Control:
+  no-store` on error responses too; diagnostics settings/log tail
+  scrubbed in the panel response; diagnostics download cannot follow
+  a planted symlink.
+- Accepted limitation (documented, DECISIONS.md D10 design): GET data
+  routes rely on Host/Origin checks without the token, and the token
+  is injected into the dashboard HTML. A malicious *website* and DNS
+  rebinding are blocked, but another local process/OS user who can
+  reach 127.0.0.1 can fetch the dashboard and token. Closing this
+  needs a fragment-bootstrap token flow; revisit if multi-user
+  machines become a target.
 
 ## Remaining limitations / open items (honest list)
 
