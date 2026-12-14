@@ -151,9 +151,11 @@ cd frontend && npm test && npm run build
 - Tray icon and autostart are guarded optional extras (pystray/Pillow,
   Windows Run key) and are untested on real Windows; dashboard shutdown
   always works.
-- Windows exe/installer have not been built or run yet — the pipeline
-  above is ready; first real build happens on Windows / the GitHub
-  Actions runner, at the final launch gate (DECISIONS.md §11).
+- Windows exe/installer built and smoke-tested on a GitHub Actions
+  Windows runner at the §11 launch gate (14 Dec 2026): private repo
+  Beig-Rules/Personal-Markdown-Library, Release v1.0.1 with
+  single-file exe + installer + SHA256SUMS.txt. The exe is unsigned,
+  so SmartScreen may warn on first run.
 - Semantic search/AI is v2 (see DECISIONS.md §8).
 
 ## License
