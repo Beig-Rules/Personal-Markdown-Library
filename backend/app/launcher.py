@@ -43,6 +43,15 @@ def main() -> int:
     multiprocessing.freeze_support()
     data_dir = app_data_dir()
     data_dir.mkdir(parents=True, exist_ok=True)
+    # Windowed PyInstaller build (console=False): sys.stdout/stderr are
+    # None, and print()/uvicorn logging would crash the exe on startup.
+    # Redirect both to a log file in the app-data folder.
+    if sys.stdout is None or sys.stderr is None:
+        log = open(data_dir / "launcher.log", "a", encoding="utf-8", buffering=1)
+        if sys.stdout is None:
+            sys.stdout = log
+        if sys.stderr is None:
+            sys.stderr = log
     lock_file = data_dir / "instance.json"
     no_browser = "--no-browser" in sys.argv or os.environ.get("PML_NO_BROWSER") == "1"
 
@@ -70,7 +79,8 @@ def main() -> int:
 
     app = create_app(data_dir=data_dir, port=port)
     config = uvicorn.Config(app, host="127.0.0.1", port=port, reload=False,
-                            log_level=os.environ.get("PML_LOG_LEVEL", "info"))
+                            log_level=os.environ.get("PML_LOG_LEVEL", "info"),
+                            log_config=None)
     server = uvicorn.Server(config)
     app.state.shutdown_callback = lambda: setattr(server, "should_exit", True)
 
