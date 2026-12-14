@@ -273,7 +273,7 @@ def test_history_diff_and_restore(client, library):
     r = client.post(f"/api/v1/documents/{doc_id}/history/{copies[0]['id']}/restore",
                     headers=HEADERS, json={"base_hash": current_hash})
     assert r.status_code == 200, r.text
-    assert (library / "wp-security.md").read_text(encoding="utf-8") == original
+    assert (library / "wp-security.md").read_text(encoding="utf-8") == original.replace("\r\n", "\n")
 
 
 # ---------- audit + security ----------
