@@ -50,8 +50,12 @@ jobs:
               if ($health.status -eq "ok") { $ok = $true; break }
             } catch {}
           }
-          Write-Host "health ok: $ok version: $($health.version)"
-          if (-not $ok) { Stop-Process -Id $p.Id -Force; throw "exe smoke test failed" }
+          Write-Host "health ok: $ok version: $($health.version) exited: $($p.HasExited)"
+          if (-not $ok) {
+            if (Test-Path "$env:RUNNER_TEMP\pml-data\launcher.log") { Get-Content "$env:RUNNER_TEMP\pml-data\launcher.log" }
+            if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force }
+            throw "exe smoke test failed"
+          }
           # Dashboard HTML must be served (frontend bundle + token injection).
           $html = (Invoke-WebRequest "http://127.0.0.1:8766/").Content
           if ($html -notmatch "__PML_TOKEN__") {
