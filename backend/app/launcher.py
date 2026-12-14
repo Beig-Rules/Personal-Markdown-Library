@@ -8,11 +8,12 @@ import os
 import socket
 import sys
 import threading
+import urllib.parse
 import urllib.request
 import webbrowser
 from pathlib import Path
 
-from .config import DEFAULT_PORT, app_data_dir
+from .config import APP_VERSION, DEFAULT_PORT, app_data_dir
 from . import system_extras
 from .main import create_app
 
@@ -26,17 +27,32 @@ def _port_free(port: int) -> bool:
             return False
 
 
-def _already_running(lock_file: Path) -> int | None:
+def _already_running(lock_file: Path) -> tuple[int, str] | None:
+    """(port, version) of a live instance, or None.
+
+    The version matters for updates: launching a newer exe while the
+    old one still runs must not silently open the OLD dashboard and
+    look like the update did nothing (v1.0.3 hotfix)."""
     try:
         info = json.loads(lock_file.read_text(encoding="utf-8"))
         port = int(info["port"])
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/v1/health", timeout=2) as r:
             body = json.loads(r.read().decode("utf-8", "replace"))
             if r.status == 200 and body.get("status") == "ok" and "documents" in body:
-                return port
+                return port, str(body.get("version") or info.get("version") or "")
     except Exception:
         return None
     return None
+
+
+def _notice_url(port: int, running_version: str) -> str:
+    """Dashboard URL carrying an already-running notice for the UI."""
+    q = urllib.parse.urlencode({
+        "notice": "already-running",
+        "running": running_version,
+        "launched": APP_VERSION,
+    })
+    return f"http://127.0.0.1:{port}/?{q}"
 
 
 def main() -> int:
@@ -57,9 +73,16 @@ def main() -> int:
 
     existing = _already_running(lock_file)
     if existing:
+        port, running_version = existing
         if not no_browser:
-            webbrowser.open(f"http://127.0.0.1:{existing}/")
-        print(f"Personal Markdown Library already running at http://127.0.0.1:{existing}/")
+            webbrowser.open(_notice_url(port, running_version))
+        if running_version and running_version != APP_VERSION:
+            print(f"Personal Markdown Library {running_version} is already running at "
+                  f"http://127.0.0.1:{port}/ — this {APP_VERSION} copy did not start a "
+                  "second server. Close the running app from its dashboard "
+                  "(Settings > Shut down app), then run this exe again to update.")
+        else:
+            print(f"Personal Markdown Library already running at http://127.0.0.1:{port}/")
         return 0
 
     try:
@@ -84,7 +107,8 @@ def main() -> int:
     server = uvicorn.Server(config)
     app.state.shutdown_callback = lambda: setattr(server, "should_exit", True)
 
-    lock_file.write_text(json.dumps({"port": port, "pid": os.getpid()}), encoding="utf-8")
+    lock_file.write_text(json.dumps(
+        {"port": port, "pid": os.getpid(), "version": APP_VERSION}), encoding="utf-8")
     url = f"http://127.0.0.1:{port}/"
     print(f"Personal Markdown Library: {url}")
     print("Close from the dashboard or Ctrl+C. Closing the browser tab does not stop the app.")

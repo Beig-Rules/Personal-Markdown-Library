@@ -6,7 +6,7 @@ fully offline, needs no account, and never sends your documents anywhere.
 
 ## Install
 
-**Windows (recommended):** run `PersonalMarkdownLibrary-Setup-1.0.2.exe`.
+**Windows (recommended):** run `PersonalMarkdownLibrary-Setup-1.0.3.exe`.
 It installs per-user (no admin rights), adds a Start Menu entry, and can
 optionally add a desktop shortcut and start-on-sign-in. Uninstalling keeps
 your app data unless you explicitly choose to remove it; your Markdown
@@ -33,6 +33,22 @@ App data (registry, settings, backups, logs) lives separately from your
 documents: Windows `%LOCALAPPDATA%\PersonalMarkdownLibrary`, macOS
 `~/Library/Application Support/PersonalMarkdownLibrary`, Linux
 `~/.local/share/personal-markdown-library`.
+
+## Updating to a new version
+
+1. Close the running app first: press **“Shut down app”** in the
+   dashboard top bar (or Settings). Closing the browser tab is not
+   enough — Windows locks a running exe, so extracting a new bundle
+   over it fails with “file is being used by another process”.
+2. Extract the new bundle zip. It creates its own versioned folder
+   (e.g. `PersonalMarkdownLibrary-v1.0.3/`) beside the old one, so
+   nothing running is ever overwritten.
+3. Run the new `PersonalMarkdownLibrary.exe` inside that folder.
+   Your data in `%LOCALAPPDATA%\PersonalMarkdownLibrary` is preserved
+   across versions; after the new version runs fine, the old folder
+   can be deleted. If you launch the new exe while the old version is
+   still running, the dashboard tells you and offers the shutdown
+   button instead of silently opening the old version.
 
 ## First run
 

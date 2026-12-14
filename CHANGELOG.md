@@ -1,5 +1,49 @@
 # Changelog
 
+## 1.0.3 — hotfix: update extraction can no longer hit a locked exe
+
+User report (14 Dec 2026): extracting the v1.0.2 bundle over the
+previous extraction failed in WinRAR — "Cannot create
+…\PersonalMarkdownLibrary.exe: The process cannot access the file
+because it is being used by another process" — because the old exe
+was still running and Windows locks a running exe. The bundle itself
+was intact. Fixes so this cannot bite again:
+
+- **Versioned bundle folder**: the bundle zip now extracts into
+  `PersonalMarkdownLibrary-v1.0.3/` (exe at that folder's top level,
+  plus installer, README-START, SHA256SUMS, `source/`). Extracting
+  beside any previous version never overwrites a running exe.
+- **Single-instance clarity**: launching the exe while an instance is
+  already running opens the existing dashboard with a fa/en banner.
+  If the running version differs from the launched one, the banner
+  says so and offers the shutdown button, instead of silently
+  opening the old version. No second server is started.
+- **Obvious shutdown**: a labelled «بستن برنامه / Shut down app»
+  button in the dashboard top bar (with confirmation), plus guidance
+  text in Settings explaining closing the tab is not enough and to
+  shut down before updating.
+- **Installer**: Inno Setup `CloseApplications` (Restart Manager)
+  gracefully closes a running instance during install/upgrade
+  instead of failing on the locked exe.
+- **README-START + user guides**: explicit update steps — shut down
+  the running app, extract (own versioned folder), run the new exe;
+  data in `%LOCALAPPDATA%` is preserved across versions; the old
+  folder can be deleted afterwards.
+- `scripts/make_bundle.py` builds the bundle/source/windows zips
+  reproducibly with the versioned-folder structure.
+- **SmartScreen honesty**: the exe is unsigned, so "Windows
+  protected your PC" appears on first run. No embedded licence can
+  remove it and self-signing does not help; only an Authenticode
+  certificate issued to a verified identity does. Added everything
+  legitimately possible now: Windows version-resource metadata on
+  exe + installer, a CI signing pipeline (`scripts/sign-windows.ps1`)
+  that signs (timestamped) only when `WINDOWS_CERT_PFX_BASE64` /
+  `WINDOWS_CERT_PASSWORD` secrets are configured and otherwise skips
+  with a clear log line, certificate options documented in README
+  (Azure Artifact Signing / OV / EV), and step-by-step first-run
+  guidance with SHA-256 verification in README-START. The warning
+  remains until a real certificate is purchased/configured.
+
 ## 1.0.2 — correction #1: one-action add, UI order, copy, today's shelf, bundle
 
 User correction #1 (14 Dec 2026): adding a file showed the raw English

@@ -35,6 +35,11 @@ const T = {
     addLib: 'ثبت پوشه‌ی جدید', libPath: 'مسیر کامل پوشه روی ویندوز', libName: 'نام کتابخانه (اختیاری)',
     nativePick: 'انتخاب با پنجره‌ی ویندوز', scan: 'اسکن دوباره', removeLib: 'حذف از رجیستری',
     rebuild: 'بازسازی کامل ایندکس', shutdown: 'بستن برنامه', lang: 'زبان رابط',
+    shutdownGuide: 'بستن تب مرورگر برنامه را نمی‌بندد. برای خاموش‌کردن کامل — مثلاً قبل از به‌روزرسانی به نسخه‌ی تازه — این دکمه را بزن؛ بعد exe تازه را اجرا کن. داده‌هایت سر جایشان می‌مانند.',
+    shutdownConfirm: 'برنامه کاملاً بسته شود؟ داشبورد از دسترس خارج می‌شود تا وقتی exe را دوباره اجرا کنی.',
+    alreadyRunning: 'برنامه از قبل در حال اجرا بود؛ همان داشبورد باز شد و سرور دومی ساخته نشد.',
+    alreadyRunningOld: 'نسخه‌ی {running} هنوز در حال اجراست و exe نسخه‌ی {launched} که تازه اجرا کردی شروع نشد. برای به‌روزرسانی: اول همین‌جا دکمه‌ی «بستن برنامه» را بزن، بعد exe نسخه‌ی {launched} را دوباره اجرا کن. داده‌هایت حفظ می‌شوند.',
+    dismiss: 'فهمیدم',
     duplicates: 'تکراری‌ها (فقط گزارش)', missing: 'سندهای گمشده', broken: 'لینک‌های شکسته',
     warnings: 'هشدارهای ایندکس', events: 'رویدادهای سلامت', none: 'موردی نیست ✨',
     all: 'همه', loading: 'در حال جستجو…',
@@ -75,6 +80,11 @@ const T = {
     addLib: 'Register a new folder', libPath: 'Full folder path on Windows', libName: 'Library name (optional)',
     nativePick: 'Pick with Windows dialog', scan: 'Rescan', removeLib: 'Remove from registry',
     rebuild: 'Rebuild index', shutdown: 'Shut down app', lang: 'Interface language',
+    shutdownGuide: 'Closing the browser tab does not stop the app. To shut it down fully — for example before updating to a new version — press this button, then run the new exe. Your data stays in place.',
+    shutdownConfirm: 'Shut the app down completely? The dashboard will be unavailable until you run the exe again.',
+    alreadyRunning: 'The app was already running; the existing dashboard was opened and no second server was started.',
+    alreadyRunningOld: 'Version {running} is still running, so the {launched} exe you just launched did not start. To update: press “Shut down app” here first, then run the {launched} exe again. Your data is preserved.',
+    dismiss: 'Got it',
     duplicates: 'Duplicates (report only)', missing: 'Missing documents', broken: 'Broken links',
     warnings: 'Indexing warnings', events: 'Health events', none: 'Nothing here ✨',
     all: 'All', loading: 'Searching…',
@@ -198,6 +208,15 @@ export default function App() {
   const [editorDocId, setEditorDocId] = useState<string | null>(null);
   const [wizard, setWizard] = useState(false);
   const [busy, setBusy] = useState(false);
+  // Set by the launcher when this exe was launched while another
+  // instance (possibly an older version) is already running.
+  const [runNotice, setRunNotice] = useState<{ running: string; launched: string } | null>(() => {
+    try {
+      const p = new URLSearchParams(window.location.search);
+      if (p.get('notice') !== 'already-running') return null;
+      return { running: p.get('running') ?? '', launched: p.get('launched') ?? '' };
+    } catch { return null; }
+  });
   const t = T[lang];
   const toastTimer = useRef<number>(0);
   const searchTimer = useRef<number>(0);
@@ -207,6 +226,12 @@ export default function App() {
     window.clearTimeout(toastTimer.current);
     toastTimer.current = window.setTimeout(() => setToast(''), 3200);
   }, []);
+
+  const shutdownApp = useCallback(async () => {
+    if (!window.confirm(T[lang].shutdownConfirm)) return;
+    try { await post('/api/v1/system/shutdown'); say('✨'); setRunNotice(null); }
+    catch (e: any) { setError(friendlyError(e, lang)); }
+  }, [lang, say]);
 
   const refresh = useCallback(async () => {
     try {
@@ -220,6 +245,10 @@ export default function App() {
   }, []);
 
   useEffect(() => { refresh(); }, [refresh]);
+  useEffect(() => {
+    if (runNotice) window.history.replaceState(null, '', window.location.pathname);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   useEffect(() => {
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === 'fa' ? 'rtl' : 'ltr';
@@ -394,8 +423,19 @@ export default function App() {
             }}>{lang === 'fa' ? 'English' : 'فارسی'}</button>
             <button className="chip" onClick={() => setCreateOpen(true)}><Icon name="plus" size={16} />{strings(lang).create}</button>
             <button className="chip" onClick={() => setPalette(true)}><Icon name="search" size={16} />{t.palette} <span className="kbd">Ctrl K</span></button>
+            <button className="chip" title={t.shutdownGuide} onClick={shutdownApp}><Icon name="x" size={16} />{t.shutdown}</button>
           </div>
           {error && <div className="err" role="alert">{error}</div>}
+          {runNotice && (
+            <div className="notice" role="status">
+              <span>{runNotice.running && runNotice.launched && runNotice.running !== runNotice.launched
+                ? t.alreadyRunningOld.replaceAll('{running}', runNotice.running).replaceAll('{launched}', runNotice.launched)
+                : t.alreadyRunning}</span>
+              {runNotice.running && runNotice.launched && runNotice.running !== runNotice.launched && (
+                <button className="btn ghost" onClick={shutdownApp}>{t.shutdown}</button>)}
+              <button className="chip" onClick={() => setRunNotice(null)}>{t.dismiss}</button>
+            </div>)}
+
 
           {page === 'dashboard' && (
             <div className="page">
@@ -797,15 +837,19 @@ function SettingsPage({ t, lang, libraries, refresh, say, setError, onResumeWiza
       <DiagnosticsPanel lang={lang} say={say} setError={setError} />
       <TaxonomyManager lang={lang} say={say} setError={setError} />
       <SynonymsManager lang={lang} say={say} setError={setError} />
-      <div className="panel" style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-        <button className="btn ghost" onClick={async () => {
-          try { await post('/api/v1/indexing/rebuild'); say('✨'); refresh(); }
-          catch (e: any) { setError(friendlyError(e, lang)); }
-        }}>{t.rebuild}</button>
-        <button className="btn ghost" onClick={async () => {
-          try { await post('/api/v1/system/shutdown'); say('✨'); }
-          catch (e: any) { setError(friendlyError(e, lang)); }
-        }}>{t.shutdown}</button>
+      <div className="panel">
+        <p className="page-guide">{t.shutdownGuide}</p>
+        <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+          <button className="btn ghost" onClick={async () => {
+            try { await post('/api/v1/indexing/rebuild'); say('✨'); refresh(); }
+            catch (e: any) { setError(friendlyError(e, lang)); }
+          }}>{t.rebuild}</button>
+          <button className="btn ghost" onClick={async () => {
+            if (!window.confirm(t.shutdownConfirm)) return;
+            try { await post('/api/v1/system/shutdown'); say('✨'); }
+            catch (e: any) { setError(friendlyError(e, lang)); }
+          }}><Icon name="x" size={16} />{t.shutdown}</button>
+        </div>
       </div>
     </div>
   );

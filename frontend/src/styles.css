@@ -274,6 +274,12 @@ main{padding:22px clamp(18px,3.5vw,44px) 56px}
 .err,.ok{display:flex;align-items:center;gap:10px;text-align:start;line-height:1.8}
 body.light .err{color:#7c1d24;background:rgba(180,60,70,.14)}
 body.light .ok{color:#14532d}
+/* v1.0.3: already-running / update notice banner */
+.notice{display:flex;align-items:center;gap:12px;flex-wrap:wrap;text-align:start;line-height:1.8;
+  background:rgba(212,175,105,.14);border:1px solid rgba(212,175,105,.55);
+  color:var(--ink);padding:13px 18px;border-radius:14px;margin:16px 0}
+.notice span{flex:1;min-width:220px}
+body.light .notice{background:rgba(160,116,40,.12);border-color:rgba(160,116,40,.5)}
 
 /* sidebar: aligned icon+label, no stray markers */
 .app{grid-template-columns:248px minmax(0,1fr)}

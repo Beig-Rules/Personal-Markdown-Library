@@ -34,6 +34,15 @@ jobs:
       - name: Build one-folder exe
         shell: pwsh
         run: .\build-windows.ps1
+      # Authenticode signing (v1.0.3): activates only when the
+      # WINDOWS_CERT_PFX_BASE64 / WINDOWS_CERT_PASSWORD secrets exist;
+      # otherwise logs a clear skip and the build stays unsigned.
+      - name: Sign one-folder exe (if certificate configured)
+        shell: pwsh
+        env:
+          WINDOWS_CERT_PFX_BASE64: ${{ secrets.WINDOWS_CERT_PFX_BASE64 }}
+          WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+        run: .\scripts\sign-windows.ps1 -Files dist\PersonalMarkdownLibrary\PersonalMarkdownLibrary.exe
       - name: Smoke test exe
         shell: pwsh
         run: |
@@ -73,10 +82,28 @@ jobs:
         shell: pwsh
         run: |
           choco install innosetup -y --no-progress
-          .\build-windows.ps1 -Installer
+          # ISCC directly on the already-built (and possibly signed)
+          # one-folder output; build-windows.ps1 -Installer would
+          # rebuild the exe and discard its signature.
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" installer.iss
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed with exit code $LASTEXITCODE" }
+      - name: Sign installer (if certificate configured)
+        shell: pwsh
+        env:
+          WINDOWS_CERT_PFX_BASE64: ${{ secrets.WINDOWS_CERT_PFX_BASE64 }}
+          WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+        run: |
+          $setup = (Get-ChildItem dist\installer\PersonalMarkdownLibrary-Setup-*.exe).FullName
+          .\scripts\sign-windows.ps1 -Files $setup
       - name: Build single-file exe
         shell: pwsh
         run: .\build-windows.ps1 -OneFile
+      - name: Sign single-file exe (if certificate configured)
+        shell: pwsh
+        env:
+          WINDOWS_CERT_PFX_BASE64: ${{ secrets.WINDOWS_CERT_PFX_BASE64 }}
+          WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+        run: .\scripts\sign-windows.ps1 -Files dist\PersonalMarkdownLibrary.exe
       - name: Smoke test single-file exe
         shell: pwsh
         run: |

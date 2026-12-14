@@ -29,10 +29,13 @@ today, favorites, inbox) as clickable book spines. Every local-path field
 has a Browse button for the native Windows folder picker.
 
 **Delivery (standing rule):** every correction/update ships as ONE complete
-bundle zip (`personal-markdown-library-v<version>-bundle.zip`) containing
-the ready zero-dependency Windows exe at top level, README-START, the
-installer, and `source/` with the full source, docs and audit report —
-plus the GitHub Release assets.
+bundle zip (`personal-markdown-library-v<version>-bundle.zip`) that extracts
+into its own versioned folder (`PersonalMarkdownLibrary-v<version>/`)
+containing the ready zero-dependency Windows exe at that folder's top
+level, README-START, the installer, SHA256SUMS, and `source/` with the
+full source, docs and audit report — plus the GitHub Release assets. The
+versioned folder means extracting beside a previous (possibly still
+running) version never overwrites a locked exe (v1.0.3 hotfix).
 
 ## Run (development, Linux/macOS/Windows)
 
@@ -78,6 +81,51 @@ The end user double-clicks the exe: no Python, no Node, no internet. It binds
 browser, and is single-instance. One-folder is recommended: single-file
 self-extracts to temp on every launch and draws more antivirus false
 positives. Final choice after real Windows/AV testing.
+
+## Code signing & SmartScreen (honest status)
+
+The exe/installer are currently **unsigned**, so Windows SmartScreen
+shows "Windows protected your PC / unrecognized app" on first run.
+That is a reputation prompt for a new unsigned app, not a virus
+detection. There is **no licence file that can be embedded in code**
+to remove it, and a **self-signed certificate does not help** —
+SmartScreen trust comes only from an Authenticode code-signing
+certificate issued to a verified identity. We deliberately do not
+fake-sign or self-sign releases.
+
+What is already in place:
+
+- Windows version-resource metadata on the exe (CompanyName,
+  FileDescription, ProductName, FileVersion/ProductVersion,
+  OriginalFilename, LegalCopyright — via the PyInstaller spec) and on
+  the installer (Inno Setup `VersionInfo*`), so the binaries carry
+  proper identity info.
+- A CI signing pipeline (`scripts/sign-windows.ps1`, wired into the
+  Windows workflow for the one-folder exe, installer and single-file
+  exe, timestamped SHA-256) that activates **only** when these GitHub
+  Actions secrets are configured, and otherwise logs a clear skip:
+  - `WINDOWS_CERT_PFX_BASE64` — base64 of the `.pfx` certificate
+  - `WINDOWS_CERT_PASSWORD` — the `.pfx` password
+
+Certificate options (purchase + identity validation are the owner's
+step; prices/eligibility change, verify before buying):
+
+- **Microsoft Azure Artifact Signing** (formerly Trusted Signing):
+  Microsoft-managed, subscription-priced, identity validation by
+  Microsoft; signed binaries get SmartScreen reputation quickly.
+  Requires an Azure account and eligibility (region/organization
+  rules apply). Integration uses Microsoft's signing action instead
+  of a `.pfx` secret.
+- **OV (Organization Validation) certificate** from a public CA:
+  cheaper, identity-validated; SmartScreen reputation builds up over
+  downloads/time, so early users may still see the warning.
+- **EV (Extended Validation) certificate**: stricter validation,
+  usually hardware-token/cloud-HSM backed; historically grants
+  immediate SmartScreen reputation.
+
+Until a real certificate is configured, first-run guidance is in
+README-START (More info → Run anyway) with SHA-256 verification
+against `SHA256SUMS.txt` before running.
 
 ## Backup, installer & release (v1.0)
 
@@ -170,7 +218,9 @@ cd frontend && npm test && npm run build
   Windows runner at the §11 launch gate (14 Dec 2026): private repo
   Beig-Rules/Personal-Markdown-Library, Release v1.0.1 with
   single-file exe + installer + SHA256SUMS.txt. The exe is unsigned,
-  so SmartScreen may warn on first run.
+  so SmartScreen warns on first run — see "Code signing &
+  SmartScreen" above; the warning remains until a real Authenticode
+  certificate is purchased and configured in CI secrets.
 - Semantic search/AI is v2 (see DECISIONS.md §8).
 
 ## License

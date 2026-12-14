@@ -6,7 +6,7 @@
 ; Build: ISCC.exe installer.iss   (or .\build-windows.ps1 -Installer)
 
 #define MyAppName "Personal Markdown Library"
-#define MyAppVersion "1.0.2"
+#define MyAppVersion "1.0.3"
 #define MyAppPublisher "Personal Markdown Library"
 #define MyAppExeName "PersonalMarkdownLibrary.exe"
 
@@ -15,6 +15,16 @@ AppId={{8F3A2C41-6B7D-4E2A-9C51-1D4E8A7B3F60}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppPublisher={#MyAppPublisher}
+; Windows version resource for the installer exe itself (v1.0.3).
+; Metadata only — SmartScreen trust needs a real Authenticode
+; certificate; see README "Code signing".
+VersionInfoVersion={#MyAppVersion}.0
+VersionInfoProductVersion={#MyAppVersion}.0
+VersionInfoCompany={#MyAppPublisher}
+VersionInfoProductName={#MyAppName}
+VersionInfoDescription={#MyAppName} Setup — local-first Markdown library
+VersionInfoCopyright=Copyright (c) {#MyAppPublisher}
+VersionInfoOriginalFileName=PersonalMarkdownLibrary-Setup-{#MyAppVersion}.exe
 DefaultDirName={localappdata}\Programs\PersonalMarkdownLibrary
 DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
@@ -25,6 +35,12 @@ SetupIconFile=assets\icon.ico
 UninstallDisplayIcon={app}\{#MyAppExeName}
 Compression=lzma2
 SolidCompression=yes
+; v1.0.3: if the app is running during install/upgrade, Windows
+; Restart Manager closes it gracefully instead of failing on the
+; locked exe; it is not auto-restarted (the user relaunches).
+CloseApplications=yes
+CloseApplicationsFilter=PersonalMarkdownLibrary.exe
+RestartApplications=no
 WizardStyle=modern
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
