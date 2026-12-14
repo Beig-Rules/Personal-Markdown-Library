@@ -1,5 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, post, put, del, uploadFiles, Doc, Library } from './api';
+import { friendlyError } from './errors';
+import { Icon, BrowseButton } from './icons';
 import { CreateDialog, MoveDialog, FrontmatterDialog, HistoryPanel, TrashPage, strings } from './manage';
 import { BrowsePage, ClassifyForm, SuggestionChips, SynonymsManager, TaxonomyManager, classifyStrings } from './classify';
 import { BackupPage, DiagnosticsPanel, FirstRunWizard, releaseStrings } from './release';
@@ -12,15 +14,20 @@ const T = {
   fa: {
     app: 'کتابخانه‌ی شخصی', sub: 'تالار اسناد تو', dashboard: 'داشبورد', search: 'جستجوی هوشمند',
     documents: 'همه‌ی اسناد', inbox: 'صندوق ورودی', health: 'سلامت کتابخانه', settings: 'تنظیمات و پوشه‌ها',
-    kicker: 'کتابخانه‌ی بزرگ اسناد', hero: 'دنبال کدام کتاب می‌گردی؟',
-    heroSub: 'به زبان خودت بپرس؛ فارسی، انگلیسی یا مخلوط. کتاب درست را با دلیل انتخابش از قفسه بیرون می‌کشم.',
-    placeholder: 'مثلاً: راهنمای نصب داکر کجاست؟ یا docker networking',
+    kicker: 'کتابخانه‌ی فایل‌های مارک‌داون تو', hero: 'دنبال کدام MD می‌گردی؟',
+    heroSub: 'نام سند، موضوع یا چند واژه از متنش را بنویس؛ فارسی، انگلیسی یا مخلوط. سند درست را با دلیل انتخابش نشان می‌دهم.',
+    placeholder: 'مثلاً: راهنمای نصب داکر یا docker networking',
     intent: 'قصد جستجو', found: 'کتاب پیدا شد', docs: 'سند در کتابخانه', indexed: 'کتابخانه‌ی ثبت‌شده',
-    inboxN: 'در صندوق ورودی', dup: 'کاندید تکراری', recent: 'از قفسه‌ی اخیرها', add: 'افزودن به کتابخانه',
-    dropT: 'فایل‌های مارک‌داون را اینجا رها کن',
-    dropS: 'با چک تکراری و بدون بازنویسی ساکت، امن به پوشه‌ی مدیریت‌شده کپی و همان لحظه ایندکس می‌شوند.',
-    pickFile: 'انتخاب فایل', pickFolder: 'ثبت پوشه‌ی موجود', shelf: 'قفسه‌ی امروز — روی کتاب‌ها نگه دار',
-    light: '☀️ تالار روشن', night: '🌙 تالار شب', palette: 'فرمان سریع',
+    inboxN: 'منتظر طبقه‌بندی', dup: 'تکراری احتمالی', recent: 'آخرین سندهای اضافه‌شده', add: 'افزودن به کتابخانه',
+    dropT: 'افزودن فایل جدید',
+    dropS: 'فایل MD را اینجا رها کن یا کلیک کن؛ همان لحظه اضافه و قابل جستجو می‌شود. بعداً اگر خواستی، در صندوق ورودی طبقه‌بندی‌اش کن.',
+    pickFile: 'افزودن فایل', pickFolder: 'ثبت پوشه‌ی موجود',
+    adding: 'در حال افزودن…', addedFiles: 'فایل اضافه شد ✨',
+    dupFiles: 'تکراری بود و رد شد', rejectedFiles: 'پذیرفته نشد',
+    noFiles: 'فایلی انتخاب نشد', registeredDocs: 'سند ایندکس شد ✨',
+    pickFirst: 'قدم اول: با این دکمه پوشه را انتخاب کن؛ همان لحظه ثبت و اسکن می‌شود و سندهایش در «همه‌ی اسناد» دیده می‌شوند.',
+    manualPath: 'یا مسیر پوشه را دستی وارد کن', shelf: 'قفسه‌ی امروز — روی کتاب‌ها نگه دار',
+    light: 'تالار روشن', night: 'تالار شب', palette: 'فرمان سریع',
     reason: 'دلیل تطابق', openExt: 'باز کردن در ویرایشگر', reveal: 'نمایش در فایل‌منیجر',
     related: 'کتاب‌های مرتبط', meta: 'متادیتا', sections: 'بخش‌های سند', back: 'بازگشت',
     classify: 'طبقه‌بندی و ذخیره', type: 'نوع', domain: 'حوزه', status: 'وضعیت', project: 'پروژه',
@@ -30,23 +37,37 @@ const T = {
     rebuild: 'بازسازی کامل ایندکس', shutdown: 'بستن برنامه', lang: 'زبان رابط',
     duplicates: 'تکراری‌ها (فقط گزارش)', missing: 'سندهای گمشده', broken: 'لینک‌های شکسته',
     warnings: 'هشدارهای ایندکس', events: 'رویدادهای سلامت', none: 'موردی نیست ✨',
-    all: 'همه', loading: 'در حال گشتن در قفسه‌ها…', empty: 'در این قفسه کتابی نیست 🕯️',
-    firstRun: 'هنوز پوشه‌ای ثبت نشده؛ از تنظیمات اولین پوشه‌ی اسنادت را ثبت کن تا تالار روشن شود.',
-    goSettings: 'رفتن به تنظیمات', fav: 'علاقه‌مندی', viewed: 'اخیراً دیده‌شده',
+    all: 'همه', loading: 'در حال جستجو…',
+    empty: 'هنوز سندی اینجا نیست؛ با کارت «افزودن فایل جدید» اولین فایل MD را اضافه کن.',
+    fav: 'علاقه‌مندی', viewed: 'اخیراً دیده‌شده',
+    shelfTitle: 'قفسه‌ی امروز',
+    shelfSub: 'سندهای امروز، علاقه‌مندی‌ها و منتظر طبقه‌بندی؛ روی هر کتاب کلیک کن تا باز شود.',
+    shelfEmpty: 'هنوز کتابی روی قفسه‌ی امروز نیست. یک فایل MD اضافه کن تا اینجا دیده شود.',
+    shelfMore: 'سند دیگر — دیدن همه',
+    shelfReasons: { opened_today: 'امروز باز شده', added_today: 'امروز اضافه شده',
+      edited_today: 'امروز ویرایش شده', favorite: 'علاقه‌مندی', inbox: 'منتظر طبقه‌بندی' } as Record<string, string>,
+    inboxGuide: 'این سندها تازه اضافه شده‌اند. پیشنهاد طبقه‌بندی را بپذیر یا رد کن، یا فرم هر سند را پر کن و «طبقه‌بندی و ذخیره» را بزن. طبقه‌بندی اختیاری است؛ جستجو بدون آن هم کار می‌کند.',
+    healthGuide: 'اینجا مشکل‌های کتابخانه را می‌بینی: سند تکراری، فایل گمشده و لینک شکسته. هیچ‌چیز خودکار حذف نمی‌شود؛ تصمیم با توست.',
+    registerGuide: 'اگر فایل‌های MD تو در یک پوشه‌اند، آن پوشه را ثبت کن تا همه‌اش خوانده و ایندکس شود. فایل‌ها جابه‌جا نمی‌شوند و همان‌جا می‌مانند.',
     intents: { find: 'پیدا کردن سند', explain: 'توضیح موضوع', filter: 'فیلتر اسناد', compare: 'مقایسه‌ی اسناد', find_prompt: 'پیدا کردن پرامپت', related: 'اسناد مرتبط', create: 'ساختن', fix: 'رفع اشکال', summarize: 'خلاصه‌سازی', learn: 'یادگیری', implement: 'پیاده‌سازی' } as Record<string, string>,
   },
   en: {
     app: 'Personal Library', sub: 'Your hall of documents', dashboard: 'Dashboard', search: 'Smart Search',
     documents: 'All Documents', inbox: 'Inbox', health: 'Library Health', settings: 'Settings & Folders',
-    kicker: 'The Great Library of Documents', hero: 'Which book are you looking for?',
-    heroSub: 'Ask in your own words — Persian, English, or mixed. I will pull the right book off the shelf, with its reasons.',
-    placeholder: 'e.g. where is my Docker install guide? or راهنمای داکر',
+    kicker: 'Your Markdown library', hero: 'Which MD are you looking for?',
+    heroSub: 'Type a document name, a topic, or a few words from its text — Persian, English, or mixed. I will show the right document with its match reasons.',
+    placeholder: 'e.g. docker install guide or راهنمای داکر',
     intent: 'Search intent', found: 'books found', docs: 'documents in library', indexed: 'registered libraries',
-    inboxN: 'in inbox', dup: 'duplicate candidates', recent: 'From the recent shelf', add: 'Add to the library',
-    dropT: 'Drop Markdown files here',
-    dropS: 'Copied safely into the managed folder with duplicate checks — never silently overwritten — and indexed instantly.',
-    pickFile: 'Choose files', pickFolder: 'Register existing folder', shelf: "Today's shelf — hover the books",
-    light: '☀️ Light hall', night: '🌙 Night hall', palette: 'Quick command',
+    inboxN: 'awaiting classification', dup: 'possible duplicates', recent: 'Recently added documents', add: 'Add to the library',
+    dropT: 'Add a new file',
+    dropS: 'Drop MD files here or click to pick — added and searchable instantly. Classify later in the inbox, only if you want.',
+    pickFile: 'Add files', pickFolder: 'Register existing folder',
+    adding: 'Adding…', addedFiles: 'file(s) added ✨',
+    dupFiles: 'duplicate(s) skipped', rejectedFiles: 'rejected',
+    noFiles: 'No file selected', registeredDocs: 'documents indexed ✨',
+    pickFirst: 'Step one: pick the folder with this button; it is registered and scanned immediately and its documents appear under “All Documents”.',
+    manualPath: 'Or type the folder path manually', shelf: "Today's shelf — hover the books",
+    light: 'Light hall', night: 'Night hall', palette: 'Quick command',
     reason: 'Match reason', openExt: 'Open in editor', reveal: 'Show in file manager',
     related: 'Related books', meta: 'Metadata', sections: 'Sections', back: 'Back',
     classify: 'Classify & save', type: 'Type', domain: 'Domain', status: 'Status', project: 'Project',
@@ -56,9 +77,18 @@ const T = {
     rebuild: 'Rebuild index', shutdown: 'Shut down app', lang: 'Interface language',
     duplicates: 'Duplicates (report only)', missing: 'Missing documents', broken: 'Broken links',
     warnings: 'Indexing warnings', events: 'Health events', none: 'Nothing here ✨',
-    all: 'All', loading: 'Searching the shelves…', empty: 'No book on this shelf 🕯️',
-    firstRun: 'No folder registered yet — register your first document folder in Settings to light the hall.',
-    goSettings: 'Go to Settings', fav: 'Favorite', viewed: 'Recently viewed',
+    all: 'All', loading: 'Searching…',
+    empty: 'No documents here yet — add your first MD file with the “Add a new file” card.',
+    fav: 'Favorite', viewed: 'Recently viewed',
+    shelfTitle: "Today's shelf",
+    shelfSub: "Today's documents, favorites and inbox items — click any book to open it.",
+    shelfEmpty: "Nothing on today's shelf yet. Add an MD file and it will appear here.",
+    shelfMore: 'more — see all',
+    shelfReasons: { opened_today: 'Opened today', added_today: 'Added today',
+      edited_today: 'Edited today', favorite: 'Favorite', inbox: 'Awaiting classification' } as Record<string, string>,
+    inboxGuide: 'These documents were just added. Accept or reject each suggestion, or fill in the form and press “Classify & save”. Classification is optional; search works without it.',
+    healthGuide: 'Library problems live here: duplicates, missing files and broken links. Nothing is deleted automatically; you decide.',
+    registerGuide: 'If your MD files already live in a folder, register it and everything inside is read and indexed. Files are not moved; they stay where they are.',
     intents: { find: 'Find document', explain: 'Explain topic', filter: 'Filter documents', compare: 'Compare documents', find_prompt: 'Find prompt', related: 'Related documents', create: 'Create', fix: 'Fix / troubleshoot', summarize: 'Summarize', learn: 'Learn', implement: 'Implement' } as Record<string, string>,
   },
 } as const;
@@ -98,6 +128,20 @@ function Stat({ n, label, sub, lang }: { n: number; label: string; sub: string; 
   );
 }
 
+const TYPE_LABELS: Record<string, { fa: string; en: string }> = {
+  guide: { fa: 'راهنما', en: 'Guide' }, tutorial: { fa: 'آموزش', en: 'Tutorial' },
+  reference: { fa: 'مرجع', en: 'Reference' }, standard: { fa: 'استاندارد', en: 'Standard' },
+  prompt: { fa: 'پرامپت', en: 'Prompt' }, 'agent-skill': { fa: 'مهارت ایجنت', en: 'Agent skill' },
+  playbook: { fa: 'پلی‌بوک', en: 'Playbook' }, research: { fa: 'پژوهش', en: 'Research' },
+  'project-specification': { fa: 'مشخصات پروژه', en: 'Project specification' },
+  template: { fa: 'قالب', en: 'Template' }, adr: { fa: 'تصمیم معماری', en: 'ADR' },
+  'personal-note': { fa: 'یادداشت شخصی', en: 'Personal note' },
+  checklist: { fa: 'چک‌لیست', en: 'Checklist' },
+  inbox: { fa: 'منتظر طبقه‌بندی', en: 'Awaiting classification' },
+  classified: { fa: 'طبقه‌بندی‌شده', en: 'Classified' },
+};
+export const typeLabel = (v: string, lang: Lang) => TYPE_LABELS[v]?.[lang] ?? v;
+
 function BookCard({ doc, lang, i, onOpen, onFav }: {
   doc: Doc; lang: Lang; i: number; onOpen: (d: Doc) => void; onFav: (d: Doc) => void;
 }) {
@@ -112,9 +156,8 @@ function BookCard({ doc, lang, i, onOpen, onFav }: {
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(doc); }
       }}>
-      <div className="type">✦ {eff.type ?? doc.classification}
+      <div className="type"><span>✦ {typeLabel(eff.type ?? doc.classification, lang)}</span>
         <button className={`star ${doc.favorite ? 'on' : ''}`} title={t.fav} aria-label={t.fav} aria-pressed={doc.favorite}
-          style={{ float: lang === 'fa' ? 'left' : 'right' }}
           onClick={(e) => { e.stopPropagation(); onFav(doc); }}>{doc.favorite ? '★' : '☆'}</button>
       </div>
       <h4>{doc.title}</h4>
@@ -153,7 +196,6 @@ export default function App() {
   const [palette, setPalette] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [editorDocId, setEditorDocId] = useState<string | null>(null);
-  const [over, setOver] = useState(false);
   const [wizard, setWizard] = useState(false);
   const [busy, setBusy] = useState(false);
   const t = T[lang];
@@ -174,7 +216,7 @@ export default function App() {
       setDash(d); setLibraries(d.libraries);
       if (s.language === 'en' || s.language === 'fa') setLang(s.language);
       if (s.theme === 'light' || s.theme === 'night') setTheme(s.theme);
-    } catch (e: any) { setError(e.message); }
+    } catch (e: any) { setError(friendlyError(e, lang)); }
   }, []);
 
   useEffect(() => { refresh(); }, [refresh]);
@@ -231,7 +273,7 @@ export default function App() {
         { query: q, filters: clean, limit: 60, intent: override || null });
       setResults(r.results); setIntent(r.intent);
       setIntentDetail(r.intent_detail); setGroups(r.groups);
-    } catch (e: any) { setError(e.message); } finally { setBusy(false); }
+    } catch (e: any) { setError(friendlyError(e, lang)); } finally { setBusy(false); }
   }, []);
 
   const onQuery = (q: string) => {
@@ -254,8 +296,8 @@ export default function App() {
       ]);
       full.suggestions = sugg.suggestions;
       setCurrent(full); setContent(c); setPage('document');
-      post(`/api/v1/documents/${doc.id}/view`).catch(() => undefined);
-    } catch (e: any) { setError(e.message); }
+      post(`/api/v1/documents/${doc.id}/view`).then(() => refresh()).catch(() => undefined);
+    } catch (e: any) { setError(friendlyError(e, lang)); }
   };
 
   const toggleFav = async (doc: Doc) => {
@@ -265,7 +307,7 @@ export default function App() {
       setResults(flip); setDocs(flip);
       if (current?.id === doc.id) setCurrent({ ...current, favorite: r.favorite });
       refresh();
-    } catch (e: any) { setError(e.message); }
+    } catch (e: any) { setError(friendlyError(e, lang)); }
   };
 
   const goto = async (p: Page) => {
@@ -274,28 +316,37 @@ export default function App() {
       if (p === 'documents') setDocs((await api('/api/v1/documents?limit=120')).documents);
       if (p === 'inbox') setInbox((await api('/api/v1/inbox?limit=120')).documents);
       if (p === 'health') setHealth(await api('/api/v1/health-report'));
-      if (p === 'search' && results.length === 0) doSearch(query, filters);
+      if (p === 'search') doSearch(query, filters, intentOverride || undefined);
       if (p === 'dashboard') refresh();
-    } catch (e: any) { setError(e.message); }
+    } catch (e: any) { setError(friendlyError(e, lang)); }
   };
 
+  const [adding, setAdding] = useState(false);
   const handleFiles = async (files: File[]) => {
-    if (!libraries.length) { say(t.firstRun); goto('settings'); return; }
+    if (!files.length) { say(t.noFiles); return; }
+    setAdding(true); setError('');
     try {
-      const r = await uploadFiles(libraries[0].id, files);
-      const summary = r.results.map((x: any) => `${x.filename}: ${x.status}`).join(' | ');
-      say(summary); refresh();
-    } catch (e: any) { setError(e.message); }
+      const r = await uploadFiles(files);
+      const c = r.counts ?? { imported: 0, duplicates: 0, rejected: 0 };
+      const parts = [`${c.imported.toLocaleString(lang === 'fa' ? 'fa-IR' : 'en-US')} ${t.addedFiles}`];
+      if (c.duplicates) parts.push(`${c.duplicates} ${t.dupFiles}`);
+      if (c.rejected) parts.push(`${c.rejected} ${t.rejectedFiles}`);
+      say(parts.join(' · '));
+      await refresh();
+      if (page === 'documents') setDocs((await api('/api/v1/documents?limit=120')).documents);
+      if (page === 'inbox') setInbox((await api('/api/v1/inbox?limit=120')).documents);
+    } catch (e: any) { setError(friendlyError(e, lang)); }
+    finally { setAdding(false); }
   };
 
   const stats = dash?.stats ?? { documents: 0, inbox: 0, duplicates: 0, libraries: 0, trashed: 0, archived: 0 };
   const navItems: [Page, string, string, number?][] = [
-    ['dashboard', '🏰', t.dashboard], ['search', '🔮', t.search],
-    ['documents', '📜', t.documents, stats.documents], ['browse', '🗂️', classifyStrings(lang).browse],
-    ['inbox', '📥', t.inbox, stats.inbox],
-    ['health', '🕯️', t.health], ['backups', '🛡️', releaseStrings(lang).backups],
-    ['trash', '🗑️', strings(lang).trash, stats.trashed],
-    ['settings', '⚙️', t.settings],
+    ['dashboard', 'home', t.dashboard], ['search', 'search', t.search],
+    ['documents', 'docs', t.documents, stats.documents], ['browse', 'shelves', classifyStrings(lang).browse],
+    ['inbox', 'inbox', t.inbox, stats.inbox],
+    ['health', 'health', t.health], ['backups', 'shield', releaseStrings(lang).backups],
+    ['trash', 'trash', strings(lang).trash, stats.trashed],
+    ['settings', 'settings', t.settings],
   ];
   const filterValues = useMemo(() => {
     const collect = (key: string) => Array.from(new Set(
@@ -315,28 +366,20 @@ export default function App() {
       <div className="app">
         <aside className="side">
           <div className="brand">
-            <div className="crest">📚</div>
+            <div className="crest"><Icon name="book" size={26} /></div>
             <div><h1>{t.app}</h1><small>{t.sub}</small></div>
           </div>
           <nav>
             {navItems.map(([p, ic, label, badge]) => (
               <button key={p} className={page === p || (page === 'document' && p === 'documents') ? 'on' : ''}
                 onClick={() => goto(p)}>
-                <span className="ic">{ic}</span>{label}
+                <span className="ic"><Icon name={ic} /></span><span className="nav-label">{label}</span>
                 {badge !== undefined && <span className="badge">{badge.toLocaleString(lang === 'fa' ? 'fa-IR' : 'en-US')}</span>}
               </button>
             ))}
           </nav>
-          <div className="shelf">
-            <div className="spines">
-              {Array.from({ length: 26 }, (_, i) => (
-                <div className="spine" key={i} aria-hidden="true"
-                  style={{ height: `${58 + ((i * 37) % 30)}px`, background: `linear-gradient(180deg,${SPINE_COLORS[i % 8]},#170d05)` }} />
-              ))}
-            </div>
-            <div className="plank"></div>
-            <p>{t.shelf}</p>
-          </div>
+          <TodayShelf t={t} lang={lang} shelf={dash?.today_shelf}
+            onOpen={openDoc} onFiles={handleFiles} onMore={() => goto('documents')} />
         </aside>
 
         <main>
@@ -344,13 +387,13 @@ export default function App() {
             <button className="chip" onClick={() => {
               const next = theme === 'night' ? 'light' : 'night';
               setTheme(next); put('/api/v1/settings', { values: { theme: next } }).catch(() => undefined);
-            }}>{theme === 'night' ? t.light : t.night}</button>
+            }}><Icon name={theme === 'night' ? 'sun' : 'moon'} size={16} />{theme === 'night' ? t.light : t.night}</button>
             <button className="chip" onClick={() => {
               const next = lang === 'fa' ? 'en' : 'fa';
               setLang(next); put('/api/v1/settings', { values: { language: next } }).catch(() => undefined);
             }}>{lang === 'fa' ? 'English' : 'فارسی'}</button>
-            <button className="chip" onClick={() => setCreateOpen(true)}>📖 {strings(lang).create}</button>
-            <button className="chip" onClick={() => setPalette(true)}>{t.palette} <span className="kbd">Ctrl K</span></button>
+            <button className="chip" onClick={() => setCreateOpen(true)}><Icon name="plus" size={16} />{strings(lang).create}</button>
+            <button className="chip" onClick={() => setPalette(true)}><Icon name="search" size={16} />{t.palette} <span className="kbd">Ctrl K</span></button>
           </div>
           {error && <div className="err" role="alert">{error}</div>}
 
@@ -361,7 +404,7 @@ export default function App() {
                 <h2>{t.hero}</h2><p>{t.heroSub}</p>
                 <div className="searchwrap">
                   <div className="search">
-                    <span className="mag">🔍</span>
+                    <span className="mag"><Icon name="search" size={20} /></span>
                     <input value={query} placeholder={t.placeholder} aria-label={t.placeholder}
                       onChange={(e) => onQuery(e.target.value)}
                       onKeyDown={(e) => { if (e.key === 'Enter') goto('search'); }} />
@@ -375,13 +418,8 @@ export default function App() {
                         <button key={s} onClick={() => { onQuery(s); goto('search'); }}>✦ {s}</button>))}
                     </div>)}
                 </div>
+                <AddCard t={t} lang={lang} adding={adding} onFiles={handleFiles} />
               </section>
-
-              {libraries.length === 0 && (
-                <div className="panel" style={{ textAlign: 'center' }}>
-                  <p>{t.firstRun}</p>
-                  <button className="btn" onClick={() => goto('settings')}>{t.goSettings}</button>
-                </div>)}
 
               <section className="stats">
                 <Stat n={stats.documents} label={t.docs} sub="" lang={lang} />
@@ -396,10 +434,6 @@ export default function App() {
                   <BookCard key={d.id} doc={d} lang={lang} i={i} onOpen={openDoc} onFav={toggleFav} />))}
               </section>
               {(dash?.recent ?? []).length === 0 && <div className="empty" style={{ display: 'block' }}>{t.empty}</div>}
-
-              <div className="sec"><span className="orn">✦</span><h3>{t.add}</h3><div className="rule"></div></div>
-              <DropZone t={t} over={over} setOver={setOver} onFiles={handleFiles}
-                onPickFolder={() => goto('settings')} />
             </div>
           )}
 
@@ -407,12 +441,12 @@ export default function App() {
             <div className="page">
               <div className="searchwrap" style={{ marginTop: 18 }}>
                 <div className="search">
-                  <span className="mag">🔍</span>
+                  <span className="mag"><Icon name="search" size={20} /></span>
                   <input autoFocus value={query} placeholder={t.placeholder}
                     onChange={(e) => onQuery(e.target.value)} />
                 </div>
                 <div className="intent">{t.intent}: <b>{t.intents[intent] ?? intent}</b> — {results.length} {t.found}
-                  {busy && <span className="spin"> 🕯️</span>}
+                  {busy && <span className="spin"> ✦</span>}
                   {intentDetail && Object.values(intentDetail.entities ?? {}).flat().length > 0 && (
                     <> · {classifyStrings(lang).entities}: {Object.values(intentDetail.entities).flat().join('، ')}</>)}
                 </div>
@@ -460,6 +494,7 @@ export default function App() {
           {page === 'documents' && (
             <div className="page">
               <div className="sec"><span className="orn">✦</span><h3>{t.documents}</h3><div className="rule"></div></div>
+              <AddCard t={t} lang={lang} adding={adding} onFiles={handleFiles} compact />
               <section className="grid">
                 {docs.map((d, i) => <BookCard key={d.id} doc={d} lang={lang} i={i} onOpen={openDoc} onFav={toggleFav} />)}
               </section>
@@ -480,6 +515,7 @@ export default function App() {
           {page === 'health' && health && (
             <div className="page">
               <div className="sec"><span className="orn">✦</span><h3>{t.health}</h3><div className="rule"></div></div>
+              <p className="page-guide">{t.healthGuide}</p>
               <HealthSection title={t.duplicates} empty={t.none}
                 items={health.duplicates.flatMap((g: any) => g.documents.map((d: Doc) => ({ title: d.title, sub: d.abs_path, doc: d })))}
                 onOpen={openDoc} />
@@ -491,7 +527,7 @@ export default function App() {
                 items={health.warnings.map((d: Doc) => ({ title: d.title, sub: d.warnings.join(', '), doc: d }))} onOpen={openDoc} />
               <HealthSection title={t.events} empty={t.none}
                 items={health.events.map((e: any) => ({ title: e.kind, sub: JSON.stringify(e.detail) }))} />
-              <HealthSection title="🧾 Audit log" empty={t.none}
+              <HealthSection title="Audit log" empty={t.none}
                 items={(health.audit_log ?? []).map((a: any) => ({
                   title: `${a.action} — ${a.result}`, sub: `${a.created_at} ${JSON.stringify(a.detail)}`,
                 }))} />
@@ -513,7 +549,7 @@ export default function App() {
           )}
 
           {page === 'editor' && editorDocId && (
-            <Suspense fallback={<div className="empty" style={{ display: 'block' }}>🕯️</div>}>
+            <Suspense fallback={<div className="empty" style={{ display: 'block' }}>✦</div>}>
               <EditorPage docId={editorDocId} lang={lang} say={say} setError={setError}
                 onBack={() => { refresh(); goto('documents'); }} />
             </Suspense>
@@ -547,16 +583,16 @@ export default function App() {
             <input autoFocus placeholder={t.placeholder} aria-label={t.placeholder} value={query}
               onChange={(e) => onQuery(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter') { setPalette(false); goto('search'); } }} />
-            <div className="row" tabIndex={0} role="button" onClick={() => { setPalette(false); goto('search'); }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setPalette(false); goto('search'); } }}>🔮 {t.search}</div>
-            <div className="row" tabIndex={0} role="button" onClick={() => { setPalette(false); goto('inbox'); }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setPalette(false); goto('inbox'); } }}>📥 {t.inbox} ({stats.inbox})</div>
-            <div className="row" tabIndex={0} role="button" onClick={() => { setPalette(false); goto('health'); }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setPalette(false); goto('health'); } }}>🕯️ {t.health}</div>
+            <div className="row" tabIndex={0} role="button" onClick={() => { setPalette(false); goto('search'); }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setPalette(false); goto('search'); } }}><Icon name="search" size={16} /> {t.search}</div>
+            <div className="row" tabIndex={0} role="button" onClick={() => { setPalette(false); goto('inbox'); }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setPalette(false); goto('inbox'); } }}><Icon name="inbox" size={16} /> {t.inbox} ({stats.inbox})</div>
+            <div className="row" tabIndex={0} role="button" onClick={() => { setPalette(false); goto('health'); }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setPalette(false); goto('health'); } }}><Icon name="health" size={16} /> {t.health}</div>
             <div className="row" onClick={async () => {
               setPalette(false); say(t.loading);
               try { await post('/api/v1/indexing/rebuild'); say('✨'); refresh(); }
-              catch (e: any) { setError(e.message); }
-            }}>🔁 {t.rebuild}</div>
+              catch (e: any) { setError(friendlyError(e, lang)); }
+            }}><Icon name="refresh" size={16} /> {t.rebuild}</div>
             {results.slice(0, 5).map((d) => (
-              <div className="row" tabIndex={0} role="button" key={d.id} onClick={() => { setPalette(false); openDoc(d); }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setPalette(false); openDoc(d); } }}>📖 {d.title}</div>))}
+              <div className="row" tabIndex={0} role="button" key={d.id} onClick={() => { setPalette(false); openDoc(d); }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setPalette(false); openDoc(d); } }}><Icon name="book" size={16} /> {d.title}</div>))}
           </div>
         </div>
       )}
@@ -565,19 +601,98 @@ export default function App() {
   );
 }
 
-function DropZone({ t, over, setOver, onFiles, onPickFolder }: any) {
+const SPINE_BY_TYPE: Record<string, number> = {
+  guide: 64, tutorial: 60, reference: 68, standard: 70, prompt: 52,
+  playbook: 62, research: 66, template: 50, checklist: 54, inbox: 48,
+};
+// Spine colour encodes document type (informative, deterministic).
+const SPINE_COLOR_BY_TYPE: Record<string, string> = {
+  guide: '#2e6b57', tutorial: '#3d7a5c', reference: '#27355c', standard: '#4a2c5a',
+  prompt: '#6e2434', playbook: '#7a5514', research: '#274b57', template: '#8a3b2e',
+  checklist: '#3d4a1f', inbox: '#5a5148', classified: '#2e6b57',
+};
+function TodayShelf({ t, lang, shelf, onOpen, onFiles, onMore }: any) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const [caption, setCaption] = useState('');
+  const items: Doc[] = shelf?.items ?? [];
+  const reasonText = (d: any) =>
+    (d.shelf_reasons ?? []).map((r: string) => t.shelfReasons[r] ?? r).join(' · ');
   return (
-    <section className={`drop ${over ? 'over' : ''}`}
+    <div className="shelf" aria-label={t.shelfTitle}>
+      <div className="shelf-head"><b>{t.shelfTitle}</b>
+        {shelf?.total > 0 && <span className="badge">{shelf.total.toLocaleString(lang === 'fa' ? 'fa-IR' : 'en-US')}</span>}
+      </div>
+      <p className="shelf-sub">{t.shelfSub}</p>
+      {items.length === 0 ? (
+        <>
+          <p className="shelf-empty">{t.shelfEmpty}</p>
+          <button className="btn shelf-add" onClick={() => inputRef.current?.click()}>
+            ＋ {t.pickFile}</button>
+          <input ref={inputRef} type="file" accept=".md,.markdown,.mdx" multiple hidden
+            onChange={(e) => { if (e.target.files) onFiles(Array.from(e.target.files)); e.target.value = ''; }} />
+        </>
+      ) : (
+        <>
+          <div className="spines">
+            {items.map((d: any, i: number) => {
+              const key = d.effective?.type ?? d.classification;
+              const h = SPINE_BY_TYPE[key] ?? 56;
+              const color = SPINE_COLOR_BY_TYPE[key]
+                ?? SPINE_COLORS[[...key].reduce((a: number, c: string) => a + c.charCodeAt(0), 0)
+                  % SPINE_COLORS.length];
+              return (
+                <button key={d.id} className="spine-book" title={`${d.title} — ${reasonText(d)}`}
+                  aria-label={`${d.title} — ${reasonText(d)}`}
+                  style={{ height: `${h}px`, background: `linear-gradient(180deg,${color},#170d05)` }}
+                  onMouseEnter={() => setCaption(`${d.title} · ${reasonText(d)}`)}
+                  onFocus={() => setCaption(`${d.title} · ${reasonText(d)}`)}
+                  onMouseLeave={() => setCaption('')} onBlur={() => setCaption('')}
+                  onClick={() => onOpen(d)} />
+              );
+            })}
+            {shelf?.overflow > 0 && (
+              <button className="spine-more" onClick={onMore}
+                aria-label={`+${shelf.overflow} ${t.shelfMore}`}
+                title={`+${shelf.overflow} ${t.shelfMore}`}>
+                +{shelf.overflow.toLocaleString(lang === 'fa' ? 'fa-IR' : 'en-US')}
+              </button>)}
+          </div>
+          <div className="plank"></div>
+          <p className="shelf-caption" aria-live="polite">{caption}</p>
+        </>
+      )}
+    </div>
+  );
+}
+
+function AddCard({ t, adding, onFiles, compact }: any) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [over, setOver] = useState(false);
+  const pick = () => { if (!adding) inputRef.current?.click(); };
+  return (
+    <section className={`addcard ${over ? 'over' : ''} ${compact ? 'compact' : ''}`}
+      role="button" tabIndex={0} aria-label={t.dropT} aria-busy={adding}
+      onClick={pick}
+      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } }}
       onDragOver={(e) => { e.preventDefault(); setOver(true); }}
       onDragLeave={() => setOver(false)}
       onDrop={(e) => { e.preventDefault(); setOver(false); onFiles(Array.from(e.dataTransfer.files)); }}>
-      <span className="big">📖</span>
-      <h4>{t.dropT}</h4><p>{t.dropS}</p>
+      <span className="addcard-ic" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor"
+          strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M12 16V5m0 0-4 4m4-4 4 4" /><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" />
+        </svg>
+      </span>
+      <span className="addcard-text">
+        <b>{adding ? t.adding : t.dropT}</b>
+        <small>{t.dropS}</small>
+      </span>
+      <button type="button" className="btn addcard-btn" disabled={adding}
+        onClick={(e) => { e.stopPropagation(); pick(); }}>
+        {adding ? t.adding : `＋ ${t.pickFile}`}
+      </button>
       <input ref={inputRef} type="file" accept=".md,.markdown,.mdx" multiple hidden
         onChange={(e) => { if (e.target.files) onFiles(Array.from(e.target.files)); e.target.value = ''; }} />
-      <button className="btn" onClick={() => inputRef.current?.click()}>{t.pickFile}</button>{' '}
-      <button className="btn ghost" onClick={onPickFolder}>{t.pickFolder}</button>
     </section>
   );
 }
@@ -591,7 +706,7 @@ function HealthSection({ title, items, empty, onOpen }: any) {
           <div className="grow">
             <div>{it.title}</div><div className="sub">{it.sub}</div>
           </div>
-          {it.doc && onOpen && <button className="chip" aria-label={it.title} onClick={() => onOpen(it.doc)}>📖</button>}
+          {it.doc && onOpen && <button className="chip" aria-label={it.title} onClick={() => onOpen(it.doc)}><Icon name="book" size={16} /></button>}
         </div>))}
     </div>
   );
@@ -601,12 +716,13 @@ function InboxPage({ docs, t, lang, onOpen, onDone, say, setError }: any) {
   return (
     <div className="page">
       <div className="sec"><span className="orn">✦</span><h3>{t.inbox} ({docs.length})</h3><div className="rule"></div></div>
+      <p className="page-guide">{t.inboxGuide}</p>
       {docs.length === 0 && <div className="empty" style={{ display: 'block' }}>{t.none}</div>}
       {docs.map((d: Doc) => (
         <div className="panel" key={d.id}>
           <div className="rowline" style={{ border: 0 }}>
             <div className="grow"><b>{d.title}</b><div className="sub">{d.abs_path}</div></div>
-            <button className="chip" aria-label={d.title} onClick={() => onOpen(d)}>📖</button>
+            <button className="chip" aria-label={d.title} onClick={() => onOpen(d)}><Icon name="book" size={16} /></button>
           </div>
           <SuggestionChips doc={d} lang={lang} say={say} setError={setError} onDone={onDone} />
           <div style={{ marginTop: 16 }}>
@@ -626,23 +742,33 @@ function SettingsPage({ t, lang, libraries, refresh, say, setError, onResumeWiza
       <div className="sec"><span className="orn">✦</span><h3>{t.settings}</h3><div className="rule"></div></div>
       <div className="panel">
         <h3>{t.addLib}</h3>
+        <p className="panel-sub">{t.registerGuide}</p>
+        <p className="panel-sub">{t.pickFirst}</p>
+        <button className="btn" onClick={async () => {
+          try {
+            const picked = await post('/api/v1/libraries/pick-folder');
+            if (!picked.path) return;
+            const r = await post('/api/v1/libraries', { path: picked.path });
+            say(`${r.scan.indexed} ${t.registeredDocs}`); refresh();
+          } catch (e: any) { setError(friendlyError(e, lang)); }
+        }}><Icon name="folder" size={17} />{t.nativePick}</button>
+        <div className="form-sep"><span>{t.manualPath}</span></div>
         <label className="fl">{t.libPath}</label>
-        <input type="text" value={path} dir="ltr" placeholder="D:\Documents\Notes"
-          onChange={(e) => setPath(e.target.value)} />
+        <div className="path-row">
+          <input type="text" value={path} dir="ltr" placeholder="D:\Documents\Notes"
+            onChange={(e) => setPath(e.target.value)} />
+          <BrowseButton lang={lang} onPick={setPath} setError={setError} />
+        </div>
         <label className="fl">{t.libName}</label>
         <input type="text" value={name} onChange={(e) => setName(e.target.value)} />
-        <div style={{ marginTop: 18, display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-          <button className="btn ghost" onClick={async () => {
+        <div className="form-actions">
+          <button className="btn ghost" disabled={!path.trim()} onClick={async () => {
             try {
-              const r = await post('/api/v1/libraries/pick-folder');
-              if (r.path) setPath(r.path);
-            } catch (e: any) { setError(e.message); }
-          }}>{t.nativePick}</button>
-          <button className="btn" onClick={async () => {
-            try {
-              const r = await post('/api/v1/libraries', { path, name: name || null });
-              say(`✨ ${r.library.name}: ${r.scan.indexed}`); setPath(''); setName(''); refresh();
-            } catch (e: any) { setError(e.message); }
+              const r = await post('/api/v1/libraries',
+                { path: path.trim(), name: name.trim() || null });
+              say(`${r.scan.indexed} ${t.registeredDocs}`);
+              setPath(''); setName(''); refresh();
+            } catch (e: any) { setError(friendlyError(e, lang)); }
           }}>{t.addLib}</button>
         </div>
       </div>
@@ -652,12 +778,12 @@ function SettingsPage({ t, lang, libraries, refresh, say, setError, onResumeWiza
             <div className="grow"><b>{l.name}</b> ({l.document_count})
               <div className="sub">{l.root_path}</div></div>
             <button className="chip" onClick={async () => {
-              try { const r = await post(`/api/v1/libraries/${l.id}/scan`); say(JSON.stringify(r)); refresh(); }
-              catch (e: any) { setError(e.message); }
+              try { const r = await post(`/api/v1/libraries/${l.id}/scan`); say(`${r.indexed} ${t.registeredDocs}`); refresh(); }
+              catch (e: any) { setError(friendlyError(e, lang)); }
             }}>{t.scan}</button>
             <button className="chip" onClick={async () => {
               try { await del(`/api/v1/libraries/${l.id}`); refresh(); }
-              catch (e: any) { setError(e.message); }
+              catch (e: any) { setError(friendlyError(e, lang)); }
             }}>{t.removeLib}</button>
           </div>
         </div>
@@ -665,8 +791,8 @@ function SettingsPage({ t, lang, libraries, refresh, say, setError, onResumeWiza
       <div className="panel">
         <button className="btn ghost" onClick={async () => {
           try { await post('/api/v1/first-run/reset'); onResumeWizard(); }
-          catch (e: any) { setError(e.message); }
-        }}>🏰 {releaseStrings(lang).resumeWizard}</button>
+          catch (e: any) { setError(friendlyError(e, lang)); }
+        }}><Icon name="refresh" size={16} />{releaseStrings(lang).resumeWizard}</button>
       </div>
       <DiagnosticsPanel lang={lang} say={say} setError={setError} />
       <TaxonomyManager lang={lang} say={say} setError={setError} />
@@ -674,11 +800,11 @@ function SettingsPage({ t, lang, libraries, refresh, say, setError, onResumeWiza
       <div className="panel" style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
         <button className="btn ghost" onClick={async () => {
           try { await post('/api/v1/indexing/rebuild'); say('✨'); refresh(); }
-          catch (e: any) { setError(e.message); }
+          catch (e: any) { setError(friendlyError(e, lang)); }
         }}>{t.rebuild}</button>
         <button className="btn ghost" onClick={async () => {
-          try { await post('/api/v1/system/shutdown'); say('🌙'); }
-          catch (e: any) { setError(e.message); }
+          try { await post('/api/v1/system/shutdown'); say('✨'); }
+          catch (e: any) { setError(friendlyError(e, lang)); }
         }}>{t.shutdown}</button>
       </div>
     </div>
@@ -720,33 +846,33 @@ function DocumentPage({ doc, content, t, lang, query, libraries, onBack, onOpen,
         <button className="chip" onClick={onBack}>← {t.back}</button>
         <button className="chip" onClick={async () => {
           try { await post(`/api/v1/documents/${doc.id}/open-external`, { action: 'open' }); }
-          catch (e: any) { setError(e.message); }
+          catch (e: any) { setError(friendlyError(e, lang)); }
         }}>{t.openExt}</button>
         <button className="chip" onClick={async () => {
           try { await post(`/api/v1/documents/${doc.id}/open-external`, { action: 'reveal' }); }
-          catch (e: any) { setError(e.message); }
+          catch (e: any) { setError(friendlyError(e, lang)); }
         }}>{t.reveal}</button>
         <button className={`star ${doc.favorite ? 'on' : ''}`} title={t.fav} aria-label={t.fav} aria-pressed={doc.favorite}
           onClick={() => onFav(doc)}>{doc.favorite ? '★' : '☆'}</button>
         <button className="btn" onClick={() => onEdit(doc)}>{ms.edit}</button>
-        <button className="chip" onClick={() => setMoveOpen(true)}>🗂️ {ms.move}</button>
-        <button className="chip" onClick={() => setFmOpen(true)}>✦ {ms.frontmatter}</button>
-        <button className="chip" onClick={() => setHistoryOpen(!historyOpen)}>🕰️ {ms.history}</button>
+        <button className="chip" onClick={() => setMoveOpen(true)}><Icon name="move" size={15} />{ms.move}</button>
+        <button className="chip" onClick={() => setFmOpen(true)}><Icon name="tag" size={15} />{ms.frontmatter}</button>
+        <button className="chip" onClick={() => setHistoryOpen(!historyOpen)}><Icon name="clock" size={15} />{ms.history}</button>
         {doc.status === 'archived' ? (
           <button className="chip" onClick={async () => {
             try { await post(`/api/v1/documents/${doc.id}/unarchive`); say('✨'); onChanged(); }
-            catch (e: any) { setError(e.detail?.error ?? e.message); }
-          }}>📦 {ms.unarchive}</button>
+            catch (e: any) { setError(friendlyError(e, lang)); }
+          }}><Icon name="archive" size={15} />{ms.unarchive}</button>
         ) : (
           <button className="chip" onClick={async () => {
-            try { await post(`/api/v1/documents/${doc.id}/archive`); say('📦'); onGone(); }
-            catch (e: any) { setError(e.detail?.error ?? e.message); }
-          }}>📦 {ms.archive}</button>
+            try { await post(`/api/v1/documents/${doc.id}/archive`); say('✨'); onGone(); }
+            catch (e: any) { setError(friendlyError(e, lang)); }
+          }}><Icon name="archive" size={15} />{ms.archive}</button>
         )}
         <button className="chip" onClick={async () => {
-          try { await post(`/api/v1/documents/${doc.id}/trash`); say('🗑️'); onGone(); }
-          catch (e: any) { setError(e.detail?.error ?? e.message); }
-        }}>🗑️ {ms.toTrash}</button>
+          try { await post(`/api/v1/documents/${doc.id}/trash`); say('✨'); onGone(); }
+          catch (e: any) { setError(friendlyError(e, lang)); }
+        }}><Icon name="trash" size={15} />{ms.toTrash}</button>
       </div>
       {moveOpen && (
         <MoveDialog doc={doc} lang={lang} libraries={libraries} say={say} setError={setError}
@@ -794,7 +920,7 @@ function DocumentPage({ doc, content, t, lang, query, libraries, onBack, onOpen,
             const r = await post('/api/v1/search', { query: name, limit: 5 });
             const hit = (r.results ?? []).find((d: Doc) => d.id !== doc.id) ?? r.results?.[0];
             if (hit) onOpen(hit); else say('🔗؟');
-          } catch (err: any) { setError(err.message); }
+          } catch (err: any) { setError(friendlyError(err, lang)); }
         }}
         dangerouslySetInnerHTML={{ __html: content.html }} />
       {(doc.related ?? []).length > 0 && (

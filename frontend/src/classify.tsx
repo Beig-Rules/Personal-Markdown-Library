@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, post, put, del, Doc } from './api';
 import { splitList } from './format';
+import { friendlyError } from './errors';
+import { Icon } from './icons';
 
 type Lang = 'fa' | 'en';
 
@@ -14,10 +16,12 @@ const STR = {
     add: 'افزودن', rename: 'تغییر نام', merge: 'ادغام در…', remove: 'حذف',
     newTerm: 'اصطلاح تازه', labelFa: 'برچسب فارسی', labelEn: 'برچسب انگلیسی',
     usedBy: 'سند', reassign: 'حذف با انتقال به', confirm: 'تأیید',
-    synonymHint: 'هر مجموعه در یک خط، با ویرگول: docker, داکر',
-    suggestions: 'پیشنهاد طبقه‌بندی ✨', accept: 'پذیرفتن', reject: 'رد کردن',
+    synonymHint: 'واژه‌های هم‌معنی را با ویرگول بنویس، مثل docker, داکر؛ بعد در جستجو هر کدام را بنویسی، دیگری هم پیدا می‌شود.',
+    taxonomyHint: 'اصطلاح‌های طبقه‌بندی را اینجا مدیریت کن: اضافه کن، تغییر نام بده، ادغام یا حذف کن. تغییر نام فقط در برنامه اعمال می‌شود و فایل‌ها دست نمی‌خورند.',
+    browseGuide: 'سندها بر اساس دسته، موضوع، کار و ابزار چیده شده‌اند. یک مورد را انتخاب کن تا سندهایش را ببینی؛ روی هر سند کلیک کن تا باز شود.',
+    suggestions: 'پیشنهاد طبقه‌بندی', accept: 'پذیرفتن', reject: 'رد کردن',
     confidence: 'اطمینان', classify: 'طبقه‌بندی و ذخیره', project: 'پروژه',
-    listHint: 'با ویرگول جدا کن', empty: 'موردی نیست ✨', relatedWhy: 'دلیل ارتباط',
+    listHint: 'با ویرگول جدا کن', empty: 'هنوز موردی نیست؛ اول چند سند اضافه و طبقه‌بندی کن.', relatedWhy: 'دلیل ارتباط',
     intentOverride: 'قصد جستجو (دستی)', auto: 'خودکار', entities: 'شناخته‌شده',
     compareGroups: 'گروه‌های قابل مقایسه', category: 'دسته', topic: 'موضوع',
   },
@@ -28,16 +32,36 @@ const STR = {
     add: 'Add', rename: 'Rename', merge: 'Merge into…', remove: 'Delete',
     newTerm: 'New term', labelFa: 'Persian label', labelEn: 'English label',
     usedBy: 'docs', reassign: 'Delete & reassign to', confirm: 'Confirm',
-    synonymHint: 'One set per line, comma separated: docker, داکر',
-    suggestions: 'Classification suggestions ✨', accept: 'Accept', reject: 'Reject',
+    synonymHint: 'Write equivalent words separated by commas, e.g. docker, داکر; searching either one then finds the other too.',
+    taxonomyHint: 'Manage classification terms here: add, rename, merge or delete. Renaming applies inside the app only; your files are never touched.',
+    browseGuide: 'Documents grouped by category, topic, task and tool. Pick one to see its documents; click a document to open it.',
+    suggestions: 'Classification suggestions', accept: 'Accept', reject: 'Reject',
     confidence: 'confidence', classify: 'Classify & save', project: 'Project',
-    listHint: 'comma separated', empty: 'Nothing here ✨', relatedWhy: 'Relation reason',
+    listHint: 'comma separated', empty: 'Nothing yet — add and classify a few documents first.', relatedWhy: 'Relation reason',
     intentOverride: 'Search intent (manual)', auto: 'Automatic', entities: 'Detected',
     compareGroups: 'Comparable groups', category: 'Category', topic: 'Topic',
   },
 } as const;
 
 export const classifyStrings = (lang: Lang) => STR[lang];
+
+const VALUE_FA: Record<string, string> = {
+  guide: 'راهنما', tutorial: 'آموزش', reference: 'مرجع', standard: 'استاندارد',
+  prompt: 'پرامپت', playbook: 'پلی‌بوک', research: 'پژوهش', template: 'قالب',
+  checklist: 'چک‌لیست', programming: 'برنامه‌نویسی', devops: 'دواپس',
+  cybersecurity: 'امنیت سایبری', security: 'امنیت', seo: 'سئو', design: 'طراحی',
+  wordpress: 'وردپرس', networking: 'شبکه', marketing: 'بازاریابی',
+  business: 'کسب‌وکار', docker: 'داکر', windows: 'ویندوز', linux: 'لینوکس',
+  installation: 'نصب و راه‌اندازی', deployment: 'استقرار', debugging: 'اشکال‌زدایی',
+  'logo-design': 'طراحی لوگو', backup: 'پشتیبان‌گیری', learning: 'یادگیری',
+  implementation: 'پیاده‌سازی', troubleshooting: 'عیب‌یابی', comparison: 'مقایسه',
+  documentation: 'مستندسازی', find: 'پیدا کردن', explain: 'توضیح', create: 'ساختن',
+  fix: 'رفع اشکال', compare: 'مقایسه', summarize: 'خلاصه‌سازی', learn: 'یادگیری',
+  implement: 'پیاده‌سازی', draft: 'پیش‌نویس', verified: 'تأییدشده',
+  outdated: 'قدیمی', archived: 'بایگانی',
+};
+export const valueLabel = (v: string, lang: Lang) =>
+  lang === 'fa' ? (VALUE_FA[v] ?? v) : v;
 
 export interface Suggestion {
   dimension: string; value: string; confidence: number;
@@ -59,7 +83,7 @@ export function SuggestionChips({ doc, lang, say, setError, onDone }: {
       setItems(r.suggestions);
       say(decision === 'accepted' ? `✨ ${s.value}` : `✕ ${s.value}`);
       onDone?.();
-    } catch (e: any) { setError(e.detail?.error ?? e.message); }
+    } catch (e: any) { setError(friendlyError(e, lang)); }
   };
   return (
     <div style={{ marginTop: 14 }}>
@@ -68,12 +92,14 @@ export function SuggestionChips({ doc, lang, say, setError, onDone }: {
         {items.map((s) => (
           <div className="rowline" key={`${s.dimension}:${s.value}`} style={{ alignItems: 'center' }}>
             <div className="grow">
-              <b>{(t as any)[s.dimension] ?? s.dimension}: {s.value}</b>
-              <span className="src">{Math.round(s.confidence * 100)}٪ {t.confidence}</span>
+              <div className="suggest-row">
+                <b>{(t as any)[s.dimension] ?? s.dimension}: {valueLabel(s.value, lang)}</b>
+                <span className="conf-chip">{Math.round(s.confidence * 100)}٪ {t.confidence}</span>
+              </div>
               <div className="sub">{lang === 'fa' ? s.reason_fa : s.reason_en}</div>
             </div>
-            <button className="chip" onClick={() => decide(s, 'accepted')}>✓ {t.accept}</button>
-            <button className="chip" onClick={() => decide(s, 'rejected')}>✕ {t.reject}</button>
+            <button className="chip" onClick={() => decide(s, 'accepted')}><Icon name="check" size={15} />{t.accept}</button>
+            <button className="chip" onClick={() => decide(s, 'rejected')}><Icon name="x" size={15} />{t.reject}</button>
           </div>
         ))}
       </div>
@@ -111,7 +137,7 @@ export function ClassifyForm({ doc, lang, say, setError, onDone }: {
         {LISTS.map((k) => (
           <div key={k}>
             <label className="fl">{label(k)} ({t.listHint})</label>
-            <input type="text" value={form[k]}
+            <input type="text" value={form[k]} placeholder="docker, شبکه"
               onChange={(e) => setForm({ ...form, [k]: e.target.value })} />
           </div>
         ))}
@@ -124,7 +150,7 @@ export function ClassifyForm({ doc, lang, say, setError, onDone }: {
             for (const k of LISTS) body[k] = splitList(form[k]);
             await post(`/api/v1/documents/${doc.id}/classify`, body);
             say('✨ ' + doc.title); onDone?.();
-          } catch (e: any) { setError(e.detail?.error ?? e.message); }
+          } catch (e: any) { setError(friendlyError(e, lang)); }
         }}>{t.classify}</button>
       </div>
     </div>
@@ -143,7 +169,7 @@ export function BrowsePage({ lang, onOpen, say, setError }: {
   const [docs, setDocs] = useState<Doc[]>([]);
   const loadTerms = useCallback(async (d: string) => {
     try { setTerms((await api(`/api/v1/browse/${d}`)).terms); }
-    catch (e: any) { setError(e.message); }
+    catch (e: any) { setError(friendlyError(e, lang)); }
   }, [setError]);
   useEffect(() => { loadTerms(dim); setSelected(''); setDocs([]); }, [dim, loadTerms]);
   const drill = async (value: string) => {
@@ -153,12 +179,13 @@ export function BrowsePage({ lang, onOpen, say, setError }: {
     try {
       const r = await api(`/api/v1/documents?limit=120&${param}=${encodeURIComponent(value)}`);
       setDocs(r.documents); say(`📚 ${value}: ${r.total}`);
-    } catch (e: any) { setError(e.message); }
+    } catch (e: any) { setError(friendlyError(e, lang)); }
   };
   const dimLabel = (d: string) => d === 'domain' ? t.category : d === 'tags' ? t.topic : (t as any)[d] ?? d;
   return (
     <div className="page">
       <div className="sec"><span className="orn">✦</span><h3>{t.browse}</h3><div className="rule"></div></div>
+      <p className="page-guide">{t.browseGuide}</p>
       <div className="filters">
         {dims.map((d) => (
           <button key={d} className={`chip ${dim === d ? 'on' : ''}`}
@@ -180,7 +207,7 @@ export function BrowsePage({ lang, onOpen, say, setError }: {
           {docs.map((d) => (
             <div className="rowline" key={d.id}>
               <div className="grow"><b>{d.title}</b><div className="sub">{d.abs_path}</div></div>
-              <button className="chip" onClick={() => onOpen(d)}>📖</button>
+              <button className="chip" onClick={() => onOpen(d)}><Icon name="book" size={16} /></button>
             </div>
           ))}
         </div>
@@ -199,17 +226,18 @@ export function TaxonomyManager({ lang, say, setError }: {
   const [mergeTarget, setMergeTarget] = useState<Record<string, string>>({});
   const load = useCallback(async () => {
     try { setDims((await api('/api/v1/taxonomy')).dimensions); }
-    catch (e: any) { setError(e.message); }
+    catch (e: any) { setError(friendlyError(e, lang)); }
   }, [setError]);
   useEffect(() => { load(); }, [load]);
   const act = async (fn: () => Promise<any>, msg: string) => {
     try { await fn(); say(msg); load(); }
-    catch (e: any) { setError(e.detail ?? e.message); }
+    catch (e: any) { setError(friendlyError(e, lang)); }
   };
   const terms = dims[dim] ?? [];
   return (
     <div className="panel">
-      <h3>🗂️ {t.taxonomy}</h3>
+      <h3><Icon name="shelves" size={18} />{t.taxonomy}</h3>
+      <p className="panel-sub">{t.taxonomyHint}</p>
       <div className="filters">
         {DIMENSIONS.map((d) => (
           <button key={d} className="chip"
@@ -223,7 +251,7 @@ export function TaxonomyManager({ lang, say, setError }: {
             <span className="src">{term.value}</span>
             <div className="sub">{term.count} {t.usedBy}</div></div>
           <button className="chip" onClick={() => {
-            const next = prompt(t.rename, term.value);
+            const next = prompt(t.rename, term.value)?.trim();
             if (next && next !== term.value)
               act(() => put(`/api/v1/taxonomy/${dim}/${encodeURIComponent(term.value)}`,
                 { new_value: next }), `✨ ${next}`);
@@ -260,8 +288,11 @@ export function TaxonomyManager({ lang, say, setError }: {
             onChange={(e) => setForm({ ...form, label_en: e.target.value })} /></div>
       </div>
       <div style={{ marginTop: 14 }}>
-        <button className="btn" onClick={() => act(async () => {
-          await post(`/api/v1/taxonomy/${dim}`, form);
+        <button className="btn" disabled={!form.value.trim()} onClick={() => act(async () => {
+          const body: any = { value: form.value.trim() };
+          if (form.label_fa.trim()) body.label_fa = form.label_fa.trim();
+          if (form.label_en.trim()) body.label_en = form.label_en.trim();
+          await post(`/api/v1/taxonomy/${dim}`, body);
           setForm({ value: '', label_fa: '', label_en: '' });
         }, '✨')}>{t.add}</button>
       </div>
@@ -277,12 +308,12 @@ export function SynonymsManager({ lang, say, setError }: {
   const [draft, setDraft] = useState('');
   const load = useCallback(async () => {
     try { setItems((await api('/api/v1/synonyms')).synonyms); }
-    catch (e: any) { setError(e.message); }
+    catch (e: any) { setError(friendlyError(e, lang)); }
   }, [setError]);
   useEffect(() => { load(); }, [load]);
   return (
     <div className="panel">
-      <h3>🔤 {t.synonyms}</h3>
+      <h3><Icon name="type" size={18} />{t.synonyms}</h3>
       <p className="sub" style={{ color: 'var(--muted)' }}>{t.synonymHint}</p>
       <div className="tags">
         {items.map((s) => (
@@ -290,20 +321,20 @@ export function SynonymsManager({ lang, say, setError }: {
             {s.terms.join(' = ')}
             <button className="chip" style={{ padding: '0 7px' }} title={t.remove}
               onClick={async () => {
-                try { await del(`/api/v1/synonyms/${s.id}`); say('🗑️'); load(); }
-                catch (e: any) { setError(e.message); }
-              }}>✕</button>
+                try { await del(`/api/v1/synonyms/${s.id}`); say('✨'); load(); }
+                catch (e: any) { setError(friendlyError(e, lang)); }
+              }}><Icon name="x" size={14} /></button>
           </span>
         ))}
       </div>
       <div style={{ display: 'flex', gap: 10, marginTop: 16 }}>
         <input type="text" value={draft} placeholder="docker, داکر" style={{ flex: 1 }}
           onChange={(e) => setDraft(e.target.value)} />
-        <button className="btn" onClick={async () => {
+        <button className="btn" disabled={splitList(draft).length < 2} onClick={async () => {
           try {
             await post('/api/v1/synonyms', { terms: splitList(draft) });
             setDraft(''); say('✨'); load();
-          } catch (e: any) { setError(e.detail ?? e.message); }
+          } catch (e: any) { setError(friendlyError(e, lang)); }
         }}>{t.add}</button>
       </div>
     </div>

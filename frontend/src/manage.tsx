@@ -1,17 +1,22 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, post, Doc, Library } from './api';
+import { friendlyError } from './errors';
+import { Icon, BrowseButton, relativeToLibrary } from './icons';
 
 export type Lang = 'fa' | 'en';
 
 const S = {
   fa: {
-    create: 'سند تازه', library: 'کتابخانه', folder: 'پوشه (نسبی، خالی = ریشه)', filename: 'نام فایل',
+    create: 'سند تازه', library: 'کتابخانه', folder: 'پوشه‌ی داخل کتابخانه (خالی = ریشه)', filename: 'نام فایل، مثل یادداشت.md',
+    createGuide: 'نام فایل را بنویس و «سند تازه» را بزن؛ سند ساخته می‌شود و ویرایشگر همان لحظه باز می‌شود تا متنش را بنویسی.',
+    trashGuide: 'سند حذف‌شده اول به اینجا می‌آید و هنوز پاک نشده است. می‌توانی آن را برگردانی، یا با تأیید دوباره همیشگی حذفش کنی.',
+    folderOutside: 'پوشه‌ی انتخاب‌شده داخل این کتابخانه نیست؛ پوشه‌ای داخل کتابخانه انتخاب کن یا مسیر نسبی را دستی بنویس.',
     title: 'عنوان', template: 'قالب', tplFm: 'با فرانت‌متر (شناسه و تاریخ)', tplBlank: 'خالی',
     cancel: 'انصراف', save: 'ذخیره', saving: 'در حال ذخیره…', saved: 'ذخیره شد ✨',
     dirty: 'تغییر ذخیره‌نشده', clean: 'همه‌چیز ذخیره است', preview: 'پیش‌نمایش زنده',
     conflict: 'فایل بیرون از برنامه تغییر کرده است', conflictSub: 'نسخه‌ی روی دیسک با نسخه‌ای که باز کردی فرق دارد. یکی را انتخاب کن:',
     reload: 'بارگذاری دوباره از دیسک', overwrite: 'بازنویسی با ویرایش من', saveCopy: 'ذخیره به‌صورت کپی',
-    back: 'بازگشت', edit: '✒️ ویرایش', move: 'جابه‌جایی / تغییر نام', archive: 'بایگانی',
+    back: 'بازگشت', edit: 'ویرایش', move: 'جابه‌جایی / تغییر نام', archive: 'بایگانی',
     unarchive: 'بازگردانی از بایگانی', trash: 'سطل بازیابی', archived: 'بایگانی‌شده‌ها',
     toTrash: 'فرستادن به سطل بازیابی', restore: 'بازگردانی', permDelete: 'حذف همیشگی',
     permConfirm: 'مطمئنم؛ همیشگی حذف شود', originalPath: 'مسیر اصلی', trashedAt: 'زمان حذف',
@@ -21,18 +26,21 @@ const S = {
     diff: 'تفاوت با نسخه‌ی فعلی', restoreVersion: 'بازگردانی این نسخه',
     movePreview: 'پیش‌نمایش اثر روی لینک‌ها', incoming: 'سندهایی که به این سند لینک داده‌اند',
     outgoing: 'لینک‌های داخلی این سند که می‌شکنند', updateLinks: 'لینک‌ها را هم به‌روز کن',
-    destExists: '⚠️ مقصد از قبل وجود دارد و بازنویسی نمی‌شود', applyMove: 'انجام جابه‌جایی',
-    none: 'موردی نیست ✨', loading: 'در حال بارگذاری…', close: 'بستن',
+    destExists: 'مقصد از قبل وجود دارد؛ برای امنیت بازنویسی نمی‌شود. نام یا پوشه‌ی دیگری انتخاب کن.', applyMove: 'انجام جابه‌جایی',
+    none: 'موردی نیست.', loading: 'در حال بارگذاری…', close: 'بستن',
     unsaved: 'تغییر ذخیره‌نشده داری؛ بدون ذخیره بروی؟',
   },
   en: {
-    create: 'New document', library: 'Library', folder: 'Folder (relative, empty = root)', filename: 'Filename',
+    create: 'New document', library: 'Library', folder: 'Folder inside the library (empty = root)', filename: 'Filename, e.g. note.md',
+    createGuide: 'Type a filename and press “New document”; the document is created and the editor opens immediately so you can write.',
+    trashGuide: 'Deleted documents land here first and are not gone yet. Restore them, or confirm again to delete permanently.',
+    folderOutside: 'The picked folder is not inside this library; pick a folder inside it or type the relative path.',
     title: 'Title', template: 'Template', tplFm: 'With frontmatter (id + dates)', tplBlank: 'Blank',
     cancel: 'Cancel', save: 'Save', saving: 'Saving…', saved: 'Saved ✨',
     dirty: 'Unsaved changes', clean: 'All saved', preview: 'Live preview',
     conflict: 'The file changed outside the app', conflictSub: 'The on-disk version differs from the one you opened. Choose:',
     reload: 'Reload from disk', overwrite: 'Overwrite with my edit', saveCopy: 'Save as copy',
-    back: 'Back', edit: '✒️ Edit', move: 'Move / rename', archive: 'Archive',
+    back: 'Back', edit: 'Edit', move: 'Move / rename', archive: 'Archive',
     unarchive: 'Unarchive', trash: 'Trash', archived: 'Archived',
     toTrash: 'Move to trash', restore: 'Restore', permDelete: 'Delete permanently',
     permConfirm: 'Yes, delete permanently', originalPath: 'Original path', trashedAt: 'Trashed at',
@@ -42,8 +50,8 @@ const S = {
     diff: 'Diff vs current', restoreVersion: 'Restore this version',
     movePreview: 'Link-impact preview', incoming: 'Documents linking to this one',
     outgoing: 'Internal links that would break', updateLinks: 'Update links too',
-    destExists: '⚠️ Destination already exists; it will not be overwritten', applyMove: 'Move',
-    none: 'Nothing here ✨', loading: 'Loading…', close: 'Close',
+    destExists: 'Destination already exists and will not be overwritten. Choose another name or folder.', applyMove: 'Move',
+    none: 'Nothing here.', loading: 'Loading…', close: 'Close',
     unsaved: 'You have unsaved changes; leave without saving?',
   },
 } as const;
@@ -73,14 +81,24 @@ export function CreateDialog({ lang, libraries, onClose, onCreated, setError }: 
   const [title, setTitle] = useState('');
   const [template, setTemplate] = useState('frontmatter');
   return (
-    <Modal title={`📖 ${s.create}`} onClose={onClose}>
-      <label className="fl">{s.library}</label>
-      <select value={libraryId} onChange={(e) => setLibraryId(e.target.value)}>
-        {libraries.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-      </select>
+    <Modal title={s.create} onClose={onClose}>
+      <p className="panel-sub">{s.createGuide}</p>
+      {libraries.length > 0 && (<>
+        <label className="fl">{s.library}</label>
+        <select value={libraryId} onChange={(e) => setLibraryId(e.target.value)}>
+          {libraries.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+        </select>
+      </>)}
       <label className="fl">{s.folder}</label>
-      <input type="text" dir="ltr" value={folder} placeholder="guides"
-        onChange={(e) => setFolder(e.target.value)} />
+      <div className="path-row">
+        <input type="text" dir="ltr" value={folder} placeholder="guides"
+          onChange={(e) => setFolder(e.target.value)} />
+        <BrowseButton lang={lang} setError={setError} onPick={(picked) => {
+          const lib = libraries.find((l) => l.id === libraryId);
+          const rel = lib ? relativeToLibrary(picked, lib.root_path) : null;
+          if (rel === null) setError(s.folderOutside); else setFolder(rel);
+        }} />
+      </div>
       <label className="fl">{s.filename}</label>
       <input type="text" dir="ltr" value={filename} placeholder="new-note.md"
         onChange={(e) => setFilename(e.target.value)} />
@@ -93,14 +111,15 @@ export function CreateDialog({ lang, libraries, onClose, onCreated, setError }: 
       </select>
       <div className="modal-actions">
         <button className="btn ghost" onClick={onClose}>{s.cancel}</button>
-        <button className="btn" onClick={async () => {
+        <button className="btn" disabled={!filename.trim()} onClick={async () => {
           try {
             const doc = await post('/api/v1/documents', {
-              library_id: libraryId, folder, filename, template,
-              title: title || null,
+              library_id: libraryId || null, folder: folder.trim(),
+              filename: filename.trim(), template,
+              title: title.trim() || null,
             });
             onCreated(doc);
-          } catch (e: any) { setError(e.detail?.error ?? e.message); }
+          } catch (e: any) { setError(friendlyError(e, lang)); }
         }}>{s.create}</button>
       </div>
     </Modal>
@@ -121,15 +140,23 @@ export function MoveDialog({ doc, lang, libraries, onClose, onDone, say, setErro
   const [preview, setPreview] = useState<any>(null);
   const body = { dest_library_id: destLib, folder, filename, update_links: updateLinks };
   return (
-    <Modal title={`🗂️ ${s.move}`} onClose={onClose}>
+    <Modal title={s.move} onClose={onClose}>
       <div className="sub" dir="ltr">{doc.abs_path}</div>
       <label className="fl">{s.library}</label>
       <select value={destLib} onChange={(e) => { setDestLib(e.target.value); setPreview(null); }}>
         {libraries.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
       </select>
       <label className="fl">{s.folder}</label>
-      <input type="text" dir="ltr" value={folder}
-        onChange={(e) => { setFolder(e.target.value); setPreview(null); }} />
+      <div className="path-row">
+        <input type="text" dir="ltr" value={folder}
+          onChange={(e) => { setFolder(e.target.value); setPreview(null); }} />
+        <BrowseButton lang={lang} setError={setError} onPick={(picked) => {
+          const lib = libraries.find((l) => l.id === destLib);
+          const rel = lib ? relativeToLibrary(picked, lib.root_path) : null;
+          if (rel === null) setError(s.folderOutside);
+          else { setFolder(rel); setPreview(null); }
+        }} />
+      </div>
       <label className="fl">{s.filename}</label>
       <input type="text" dir="ltr" value={filename}
         onChange={(e) => { setFilename(e.target.value); setPreview(null); }} />
@@ -150,15 +177,15 @@ export function MoveDialog({ doc, lang, libraries, onClose, onDone, say, setErro
       )}
       <div className="modal-actions">
         <button className="btn ghost" onClick={onClose}>{s.cancel}</button>
-        <button className="btn ghost" onClick={async () => {
+        <button className="btn ghost" disabled={!filename.trim()} onClick={async () => {
           try { setPreview(await post(`/api/v1/documents/${doc.id}/move/preview`, body)); }
-          catch (e: any) { setError(e.detail?.error ?? e.message); }
+          catch (e: any) { setError(friendlyError(e, lang)); }
         }}>{s.movePreview}</button>
-        <button className="btn" disabled={preview?.destination_exists} onClick={async () => {
+        <button className="btn" disabled={!filename.trim() || preview?.destination_exists} onClick={async () => {
           try {
             await post(`/api/v1/documents/${doc.id}/move`, body);
             say('✨'); onClose(); onDone();
-          } catch (e: any) { setError(e.detail?.error ?? e.message); }
+          } catch (e: any) { setError(friendlyError(e, lang)); }
         }}>{s.applyMove}</button>
       </div>
     </Modal>
@@ -174,10 +201,10 @@ export function FrontmatterDialog({ doc, lang, onClose, onDone, say, setError }:
   useEffect(() => {
     post(`/api/v1/documents/${doc.id}/frontmatter/preview`)
       .then(setPreview)
-      .catch((e: any) => setError(e.detail?.error ?? e.message));
+      .catch((e: any) => setError(friendlyError(e, lang)));
   }, [doc.id, setError]);
   return (
-    <Modal title={`✦ ${s.fmPreview}`} onClose={onClose}>
+    <Modal title={s.fmPreview} onClose={onClose}>
       {!preview && <p>{s.loading}</p>}
       {preview && !preview.changed && <p>{s.fmNone}</p>}
       {preview?.changed && <pre className="diff" dir="ltr">{preview.diff}</pre>}
@@ -189,7 +216,7 @@ export function FrontmatterDialog({ doc, lang, onClose, onDone, say, setError }:
               await post(`/api/v1/documents/${doc.id}/frontmatter/apply`,
                 { base_hash: preview.base_hash });
               say('✨'); onClose(); onDone();
-            } catch (e: any) { setError(e.detail?.error ?? e.message); }
+            } catch (e: any) { setError(friendlyError(e, lang)); }
           }}>{s.fmApply}</button>)}
       </div>
     </Modal>
@@ -205,7 +232,7 @@ export function HistoryPanel({ doc, lang, say, setError, onRestored }: {
   const [diff, setDiff] = useState('');
   const load = useCallback(async () => {
     try { setCopies((await api(`/api/v1/documents/${doc.id}/history`)).copies); }
-    catch (e: any) { setError(e.message); }
+    catch (e: any) { setError(friendlyError(e, lang)); }
   }, [doc.id, setError]);
   useEffect(() => { load(); }, [load]);
   return (
@@ -222,7 +249,7 @@ export function HistoryPanel({ doc, lang, say, setError, onRestored }: {
             try {
               const r = await api(`/api/v1/documents/${doc.id}/history/${c.id}`);
               setDiff(r.diff || '—');
-            } catch (e: any) { setError(e.message); }
+            } catch (e: any) { setError(friendlyError(e, lang)); }
           }}>{s.diff}</button>
           <button className="chip" onClick={async () => {
             try {
@@ -230,7 +257,7 @@ export function HistoryPanel({ doc, lang, say, setError, onRestored }: {
               await post(`/api/v1/documents/${doc.id}/history/${c.id}/restore`,
                 { base_hash: ed.base_hash });
               say('✨'); load(); onRestored();
-            } catch (e: any) { setError(e.detail?.error ?? e.message); }
+            } catch (e: any) { setError(friendlyError(e, lang)); }
           }}>{s.restoreVersion}</button>
         </div>
       ))}
@@ -251,16 +278,17 @@ export function TrashPage({ lang, say, setError, refresh, onOpen }: {
     try {
       const [t, a] = await Promise.all([api('/api/v1/trash'), api('/api/v1/archive')]);
       setItems(t.items); setArchived(a.documents);
-    } catch (e: any) { setError(e.message); }
+    } catch (e: any) { setError(friendlyError(e, lang)); }
   }, [setError]);
   useEffect(() => { load(); }, [load]);
   const act = async (fn: () => Promise<any>) => {
     try { await fn(); say('✨'); load(); refresh(); }
-    catch (e: any) { setError(e.detail?.error ?? e.message); }
+    catch (e: any) { setError(friendlyError(e, lang)); }
   };
   return (
     <div className="page">
-      <div className="sec"><span className="orn">✦</span><h3>🗑️ {s.trash} ({items.length})</h3><div className="rule"></div></div>
+      <div className="sec"><span className="orn">✦</span><h3><Icon name="trash" size={18} />{s.trash} ({items.length})</h3><div className="rule"></div></div>
+      <p className="page-guide">{s.trashGuide}</p>
       {items.length === 0 && <div className="empty" style={{ display: 'block' }}>{s.none}</div>}
       {items.map((it) => (
         <div className="panel" key={it.id}>
@@ -281,13 +309,13 @@ export function TrashPage({ lang, say, setError, refresh, onOpen }: {
           </div>
         </div>
       ))}
-      <div className="sec"><span className="orn">✦</span><h3>📦 {s.archived} ({archived.length})</h3><div className="rule"></div></div>
+      <div className="sec"><span className="orn">✦</span><h3><Icon name="archive" size={18} />{s.archived} ({archived.length})</h3><div className="rule"></div></div>
       {archived.length === 0 && <div className="empty" style={{ display: 'block' }}>{s.none}</div>}
       {archived.map((d) => (
         <div className="panel" key={d.id}>
           <div className="rowline" style={{ border: 0 }}>
             <div className="grow"><b>{d.title}</b><div className="sub">{d.abs_path}</div></div>
-            <button className="chip" onClick={() => onOpen(d)}>📖</button>
+            <button className="chip" onClick={() => onOpen(d)}><Icon name="book" size={16} /></button>
             <button className="chip" onClick={() =>
               act(() => post(`/api/v1/documents/${d.id}/unarchive`))}>{s.unarchive}</button>
           </div>

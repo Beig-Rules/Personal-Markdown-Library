@@ -259,3 +259,190 @@ body.light .diff{background:rgba(255,255,255,.6)}
 /* Keyboard focus must stay visible (all:unset buttons lose UA outlines). */
 :focus-visible{outline:2px solid var(--gold); outline-offset:2px; border-radius:8px}
 .book:focus-visible{outline:2px solid var(--gold); outline-offset:3px}
+
+/* ---- v1.0.2 UI order pass (correction #1): beauty through polish ---- */
+:root{--s1:6px;--s2:10px;--s3:14px;--s4:18px;--s5:24px;--s6:32px}
+.ic-svg{flex:0 0 auto;display:block}
+h3 .ic-svg{display:inline-block;vertical-align:-3px;margin-inline-end:8px;color:var(--gold)}
+button .ic-svg{display:inline-block;vertical-align:-3px}
+.btn,.chip{display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  min-height:40px;line-height:1.4;text-align:center;white-space:nowrap}
+.chip{min-height:36px;padding:7px 15px}
+.btn:disabled,.chip:disabled{opacity:.42;cursor:not-allowed;transform:none!important;box-shadow:none}
+main{padding:22px clamp(18px,3.5vw,44px) 56px}
+.topbar{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:8px}
+.err,.ok{display:flex;align-items:center;gap:10px;text-align:start;line-height:1.8}
+body.light .err{color:#7c1d24;background:rgba(180,60,70,.14)}
+body.light .ok{color:#14532d}
+
+/* sidebar: aligned icon+label, no stray markers */
+.app{grid-template-columns:248px minmax(0,1fr)}
+.side{padding:22px 16px;gap:18px;overflow-y:auto}
+.brand{gap:11px;min-height:56px}
+.crest{width:46px;height:52px}
+.brand h1{font-size:18px;line-height:1.5}
+nav{gap:4px}
+nav button{min-height:44px;padding:9px 12px;gap:10px}
+nav button .ic{width:22px;height:22px;display:grid;place-items:center;flex:0 0 auto}
+nav .nav-label{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:start}
+nav .badge{min-width:26px;text-align:center;font-variant-numeric:tabular-nums}
+nav button:hover{transform:none}
+.shelf .spines{height:62px}
+.shelf p{margin-top:8px}
+
+/* hero + search + add card: first viewport, no scroll */
+.hero{padding:14px 0 2px}
+.hero h2{font-size:clamp(28px,4vw,42px);margin:8px 0 6px;line-height:1.45}
+.hero p{line-height:1.9;font-size:15px}
+.searchwrap{margin:18px auto 0}
+.search{padding-block:6px;padding-inline:18px 10px}
+.search input{min-width:0}
+.intent{margin-top:8px;min-height:20px}
+.addcard{margin:14px auto 0;max-width:760px;display:flex;align-items:center;gap:14px;
+  text-align:start;cursor:pointer;padding:14px 18px;border-radius:18px;
+  border:1.6px dashed rgba(212,175,105,.5);
+  background:radial-gradient(460px 160px at 50% 0%,rgba(212,175,105,.14),transparent 70%),rgba(30,18,9,.55);
+  transition:border-color .25s,background .25s,transform .25s var(--ease)}
+.addcard:hover,.addcard.over{border-color:var(--gold2);transform:translateY(-2px);
+  background:radial-gradient(460px 180px at 50% 0%,rgba(255,205,120,.26),transparent 70%),rgba(44,27,13,.72)}
+.addcard.compact{margin:0 0 18px;max-width:none}
+.addcard-ic{flex:0 0 auto;width:48px;height:48px;display:grid;place-items:center;color:var(--gold2);
+  border:1px solid var(--line);border-radius:14px;background:rgba(212,175,105,.10)}
+.addcard-text{flex:1;min-width:0;display:grid;gap:2px}
+.addcard-text b{font-size:16.5px}
+.addcard-text small{color:var(--muted);font-size:13px;line-height:1.8}
+.addcard-btn{flex:0 0 auto}
+body.light .addcard{background:rgba(255,250,236,.75)}
+body.light .addcard-ic{color:#7a5514}
+
+/* consistent rhythm */
+.stats{margin:24px 0 4px;gap:14px}
+.stat{padding:18px}
+.stat .num{direction:ltr;unicode-bidi:isolate;text-align:start;font-size:31px}
+.sec{margin:30px 0 14px}
+.sec .rule{background:linear-gradient(to inline-end,var(--line),transparent)}
+.panel{padding:20px;margin:16px 0}
+.panel h3{margin-bottom:12px;line-height:1.6}
+.panel-sub{color:var(--muted);line-height:1.9;margin:0 0 14px}
+.form-sep{display:flex;align-items:center;gap:12px;margin:20px 0 4px;color:var(--muted);font-size:13px}
+.form-sep::before,.form-sep::after{content:"";flex:1;height:1px;background:var(--line)}
+.form-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+label.fl{margin:12px 0 6px}
+.formgrid{gap:4px 16px}
+input[type="text"],select,textarea{min-height:44px;line-height:1.6}
+body.light input[type="text"],body.light select,body.light textarea{background:rgba(255,255,255,.65)}
+.filters{gap:8px}
+.filters select{flex:1 1 150px;max-width:230px;min-width:140px}
+.rowline{flex-wrap:wrap;padding:11px 4px}
+.rowline .grow{flex:1 1 200px}
+.rowline .sub{unicode-bidi:isolate}
+.rowline select{width:auto;min-width:150px;flex:0 1 220px}
+.sub{color:var(--muted);font-size:12.5px;line-height:1.8;overflow-wrap:anywhere}
+.tags{gap:7px}
+.tag{display:inline-flex;align-items:center;gap:6px;line-height:1.7}
+.checkline{margin:12px 0;line-height:1.8}
+.checkline input{flex:0 0 auto}
+.meta-table td{overflow-wrap:anywhere}
+.meta-table td:first-child{width:160px}
+.docview{overflow-wrap:break-word}
+.docview table{display:block;overflow-x:auto}
+.editor-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.modal{padding:22px}
+.modal-actions{justify-content:flex-end}
+.pal .row{gap:10px;line-height:1.7}
+.toast{inset-inline-start:auto;left:50%;transform:translate(-50%,90px);
+  max-width:min(92vw,640px);text-align:center;line-height:1.8}
+.toast.show{transform:translate(-50%,0)}
+.suggest button{line-height:1.8;text-align:start}
+
+/* book covers: text clear of the spine, clamped, no overlap */
+.book{padding:20px 18px 16px;padding-inline-start:32px;display:flex;flex-direction:column}
+.book::after{inset:10px;inset-inline-start:24px}
+.book .type{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:28px}
+.book h4{min-height:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.book p{min-height:0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.book .path{margin-top:auto;padding-top:13px}
+.star{width:32px;height:32px;display:grid;place-items:center;flex:0 0 auto;border-radius:8px}
+.grid{gap:18px}
+
+/* narrow + short viewports */
+@media (max-width:900px){
+  .app{grid-template-columns:minmax(0,1fr)}
+  .side{position:static;height:auto;padding:16px}
+  .shelf{display:none}
+  nav{display:flex;overflow-x:auto;padding-bottom:4px}
+  nav button{flex:0 0 auto}
+  nav .badge{margin-inline-start:2px}
+}
+@media (max-width:640px){
+  main{padding:16px 14px 44px}
+  .stats{grid-template-columns:1fr 1fr}
+  .grid{grid-template-columns:minmax(0,1fr)}
+  .addcard{flex-wrap:wrap}
+  .addcard-btn{flex:1 1 100%}
+  .topbar{justify-content:flex-start}
+  .hero p{font-size:14px}
+}
+@media (max-height:780px){
+  .hero{padding-top:8px}
+  .hero h2{font-size:clamp(26px,3.4vw,34px)}
+  .shelf{display:none}
+  .side{gap:14px}
+}
+
+/* today shelf: real spines */
+.shelf{margin-top:auto;padding-top:14px;border-top:1px solid var(--line)}
+.shelf-head{display:flex;align-items:center;gap:8px}
+.shelf-head b{font-size:14.5px;color:var(--gold2)}
+.shelf-head .badge{font-size:11px;padding:1px 8px;border-radius:99px;border:1px solid var(--line);
+  background:rgba(212,175,105,.16);color:var(--gold2)}
+.shelf-sub{color:var(--muted);font-size:11.5px;line-height:1.8;margin:6px 0 10px;text-align:start}
+.shelf .spines{display:flex;align-items:flex-end;gap:3px;height:72px;padding:0 2px}
+.spine-book{all:unset;cursor:pointer;flex:1 1 0;min-width:9px;border-radius:3px 3px 0 0;position:relative;
+  transition:transform .3s var(--ease),filter .3s;transform-origin:bottom}
+.spine-book::before{content:"";position:absolute;inset-inline:3px;top:8px;height:2px;background:rgba(240,212,154,.75)}
+.spine-book::after{content:"";position:absolute;inset-inline:3px;bottom:10px;height:2px;background:rgba(240,212,154,.55)}
+.spine-book:hover,.spine-book:focus-visible{transform:translateY(-9px);filter:brightness(1.4)}
+.spine-more{all:unset;cursor:pointer;flex:0 0 auto;min-width:34px;height:52px;display:grid;place-items:center;
+  border:1px dashed var(--line);border-radius:6px 6px 0 0;color:var(--gold2);font-size:12.5px}
+.spine-more:hover{border-color:var(--gold)}
+.shelf-caption{color:var(--ink-dim);font-size:11.5px;line-height:1.8;margin:8px 0 0;min-height:34px;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;text-align:start}
+.shelf-empty{color:var(--muted);font-size:12.5px;line-height:1.9;margin:0 0 10px}
+.shelf-add{width:100%;min-height:38px;padding:8px 14px}
+.page-guide{color:var(--muted);line-height:1.95;margin:0 0 16px;max-width:860px}
+nav button{line-height:1.45;min-height:42px}
+.stat .num{font-family:inherit}
+.grid{align-items:start}
+.suggest-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.conf-chip{font-size:11px;color:var(--gold);border:1px solid var(--line);border-radius:99px;padding:1px 9px;white-space:nowrap}
+
+/* parchment theme contrast fixes */
+body.light .chip{background:rgba(255,250,236,.85);color:#5d4726}
+body.light .chip:hover{color:#7a5514}
+body.light .kbd{background:rgba(140,105,55,.14);color:#5d4726}
+body.light .book{color:#f3e7cf}
+body.light .stat .num{color:#7a5514}
+body.light nav .badge,body.light .shelf-head .badge{color:#7a5514;background:rgba(140,105,55,.14)}
+body.light .search input{color:#33240f}
+body.light .intent b{color:#7a5514}
+body.light .tag{color:#7a5514;border-color:rgba(140,105,55,.45);background:rgba(255,250,236,.7)}
+body.light .book .tag{color:var(--gold2);border-color:rgba(240,212,154,.4);background:rgba(0,0,0,.25)}
+body.light .toast{background:linear-gradient(180deg,#fffaf0,#f1e3c4);color:#5d4726}
+body.light .pal{background:linear-gradient(180deg,#fffaf0,#f1e3c4)}
+body.light .pal input{color:#33240f}
+body.light .shelf-head b{color:#7a5514}
+body.light .spine-more{color:#7a5514}
+@media (max-height:780px){.shelf-sub{display:none}.shelf .spines{height:58px}}
+.path-row{display:flex;gap:8px;align-items:stretch}
+.path-row input{flex:1;min-width:0}
+.browse-btn{flex:0 0 auto;min-height:44px}
+.side>*{flex:0 0 auto}
+.side .shelf{margin-top:auto}
+@media (min-width:901px){.side{overflow:hidden}}
+.modal{max-height:92vh}
+/* all:unset resets box-sizing to content-box; restore border-box sizing */
+.btn,.chip,nav button,.spine-book,.spine-more,.star,.suggest button{box-sizing:border-box}
+.docview h1{font-size:30px}.docview h2{font-size:24px}.docview h3{font-size:20px}
+.shelf-caption{min-height:20px}
+@media (max-width:820px){.stats{grid-template-columns:1fr 1fr}}

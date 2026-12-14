@@ -6,6 +6,7 @@ import { keymap } from '@codemirror/view';
 import { Prec } from '@codemirror/state';
 import { api, post, put, Doc } from './api';
 import { strings, Lang } from './manage';
+import { friendlyError } from './errors';
 
 const S = { fa: strings('fa'), en: strings('en') } as const;
 
@@ -66,7 +67,7 @@ export function EditorPage({ docId, lang, onBack, say, setError }: {
     } catch (e: any) {
       if (e.status === 409 && e.detail?.error === 'external_change_conflict') {
         setConflict(e.detail);
-      } else setError(e.detail?.error ?? e.message);
+      } else setError(friendlyError(e, lang));
     } finally { setSaving(false); }
   }, [docId, s.saved, say, setError]);
   const saveRef = useRef(save);
@@ -116,7 +117,7 @@ export function EditorPage({ docId, lang, onBack, say, setError }: {
         });
         viewRef.current = view;
         requestPreview(ed.content);
-      } catch (e: any) { setError(e.detail?.error ?? e.message); }
+      } catch (e: any) { setError(friendlyError(e, lang)); }
     })();
     return () => { cancelled = true; viewRef.current?.destroy(); viewRef.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -159,7 +160,7 @@ export function EditorPage({ docId, lang, onBack, say, setError }: {
       <div className="editor-grid">
         <div className="panel editor-host" ref={hostRef} dir={lang === 'fa' ? 'rtl' : 'ltr'} />
         <div className="panel">
-          <h3>🕯️ {s.preview}</h3>
+          <h3>{s.preview}</h3>
           <div className="docview" dangerouslySetInnerHTML={{ __html: previewHtml }} />
         </div>
       </div>

@@ -106,6 +106,12 @@ def collect(store: Store, data_dir: Path, watcher_status: dict | None = None) ->
             "orphan_sections": q(
                 "SELECT COUNT(*) c FROM sections s LEFT JOIN documents d"
                 " ON d.id=s.document_id WHERE d.id IS NULL"),
+            "orphan_fts": q(
+                "SELECT COUNT(*) c FROM docs_fts WHERE document_id NOT IN"
+                " (SELECT id FROM documents)"),
+            "orphan_favorites": q(
+                "SELECT COUNT(*) c FROM favorites WHERE document_id NOT IN"
+                " (SELECT id FROM documents)"),
             "orphan_links": q(
                 "SELECT COUNT(*) c FROM links l LEFT JOIN documents d"
                 " ON d.id=l.document_id WHERE d.id IS NULL"),
@@ -126,6 +132,8 @@ def collect(store: Store, data_dir: Path, watcher_status: dict | None = None) ->
                           "document_count": lib["document_count"],
                           "last_scan_at": lib["last_scan_at"]})
     index_ok = (counts["orphan_sections"] == 0 and counts["orphan_links"] == 0
+                and counts.get("orphan_fts", 0) == 0
+                and counts.get("orphan_favorites", 0) == 0
                 and counts["fts_rows"] >= counts["documents_active"])
     report = {
         "app": "Personal Markdown Library",

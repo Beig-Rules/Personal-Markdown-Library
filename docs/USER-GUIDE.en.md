@@ -6,7 +6,7 @@ fully offline, needs no account, and never sends your documents anywhere.
 
 ## Install
 
-**Windows (recommended):** run `PersonalMarkdownLibrary-Setup-1.0.1.exe`.
+**Windows (recommended):** run `PersonalMarkdownLibrary-Setup-1.0.2.exe`.
 It installs per-user (no admin rights), adds a Start Menu entry, and can
 optionally add a desktop shortcut and start-on-sign-in. Uninstalling keeps
 your app data unless you explicitly choose to remove it; your Markdown
@@ -36,10 +36,31 @@ documents: Windows `%LOCALAPPDATA%\PersonalMarkdownLibrary`, macOS
 
 ## First run
 
-The welcome wizard helps you pick language/theme, register your first
-folder (or upload files), choose the managed upload folder name, and
-optionally enable scheduled backups. You can skip it and resume any time
-from Settings → "Resume first-run setup".
+Three short steps: 1) language and theme, 2) add your first files or
+folder, 3) automatic backup. Skip any step and resume later from
+Settings → "Resume first-run setup".
+
+## Add MD files (fastest way)
+
+On the dashboard, right under the search box, is the "Add a new file"
+card. Drop MD files on it, or click it and pick files; they are added
+and searchable immediately. No form, naming or classification is
+required. New documents land in the Inbox first; classify them there
+later only if you want. Duplicates are reported, never overwritten.
+
+If all your files live in one folder, register it from
+"Settings & Folders" with the Windows folder picker; it is scanned
+immediately and files stay where they are. Every local-path field has
+a "Browse…" button so you can pick the destination visually; typing
+the path manually also works.
+
+## Today's shelf
+
+At the bottom of the sidebar, "Today's shelf" holds your real
+documents: opened today, added today, edited today, favorites, and
+items awaiting classification. Each book's colour and height encode
+its type; hovering shows the title and why it is on the shelf, and
+clicking opens the document.
 
 ## Search
 

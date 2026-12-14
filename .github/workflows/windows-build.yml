@@ -129,7 +129,8 @@ jobs:
           if ($env:GITHUB_REF -like "refs/tags/*") {
             $tag = $env:GITHUB_REF -replace "refs/tags/", ""
           } else {
-            $tag = "v1.0.1"
+            $ver = (Select-String -Path backend\app\config.py -Pattern 'APP_VERSION = "([^"]+)"').Matches[0].Groups[1].Value
+            $tag = "v$ver"
           }
           $assets = @("PersonalMarkdownLibrary.exe", "PersonalMarkdownLibrary-windows-folder.zip", "SHA256SUMS.txt") +
             (Get-ChildItem PersonalMarkdownLibrary-Setup-*.exe).Name

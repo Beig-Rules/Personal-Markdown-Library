@@ -68,9 +68,11 @@ export const put = <T = any>(path: string, body: unknown) =>
   api<T>(path, { method: 'PUT', body: JSON.stringify(body) });
 export const del = <T = any>(path: string) => api<T>(path, { method: 'DELETE' });
 
-export async function uploadFiles(libraryId: string, files: File[]): Promise<any> {
+export async function uploadFiles(files: File[], libraryId?: string): Promise<any> {
+  // One-action add (correction #1): no library/classification/form needed;
+  // the backend uses the managed library when library_id is omitted.
   const form = new FormData();
-  form.append('library_id', libraryId);
+  if (libraryId) form.append('library_id', libraryId);
   files.forEach((f) => form.append('files', f));
   return api('/api/v1/imports', { method: 'POST', body: form });
 }

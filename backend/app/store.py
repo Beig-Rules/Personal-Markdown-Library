@@ -261,8 +261,34 @@ class Store:
                 (d["id"],)).fetchone()["c"]
         return d
 
+    def purge_document_refs(self, doc_ids: list[str]) -> None:
+        """Remove rows that reference documents without FK cascade
+        (favorites, recent views, suggestion feedback, FTS rows), so
+        permanent delete / library removal leave no orphans behind."""
+        if not doc_ids:
+            return
+        with self.lock:
+            for start in range(0, len(doc_ids), 500):
+                chunk = doc_ids[start:start + 500]
+                marks = ",".join("?" * len(chunk))
+                for r in self.conn.execute(
+                        f"SELECT docs_rowid, trigram_rowid FROM fts_map"
+                        f" WHERE document_id IN ({marks})", chunk).fetchall():
+                    if r[0] is not None:
+                        self.conn.execute("DELETE FROM docs_fts WHERE rowid=?", (r[0],))
+                    if r[1] is not None:
+                        self.conn.execute("DELETE FROM trigram_fts WHERE rowid=?", (r[1],))
+                for table in ("fts_map", "favorites", "recent_views", "suggestion_feedback"):
+                    self.conn.execute(
+                        f"DELETE FROM {table} WHERE document_id IN ({marks})", chunk)
+            self.conn.commit()
+
     def delete_library(self, lib_id: str) -> bool:
         """Remove registry entry only; files on disk are never touched."""
+        with self.lock:
+            doc_ids = [r["id"] for r in self.conn.execute(
+                "SELECT id FROM documents WHERE library_id=?", (lib_id,)).fetchall()]
+        self.purge_document_refs(doc_ids)
         with self.lock:
             cur = self.conn.execute("DELETE FROM libraries WHERE id=?", (lib_id,))
             self.conn.commit()

@@ -1,5 +1,63 @@
 # Changelog
 
+## 1.0.2 — correction #1: one-action add, UI order, copy, today's shelf, bundle
+
+User correction #1 (14 Dec 2026): adding a file showed the raw English
+error "term value must be 1-80 characters". Root cause: adding a file
+required a pre-registered library; with none registered the UI bounced
+the user to Settings, where the only "افزودن" (Add) button belonged to
+the taxonomy manager and submitted an empty term. Fixes:
+
+- **One-action add**: the dashboard has a compact "افزودن فایل جدید /
+  Add a new file" card directly under the search box (first viewport,
+  no scroll; also on All Documents). Drag-and-drop or click, multi-file,
+  instant count feedback, documents appear immediately. No library,
+  form or classification required: uploads go to an auto-created
+  managed library (`app-data/library/_library-inbox`); classification
+  stays optional later in the inbox. `POST /api/v1/imports` and
+  create-document no longer require `library_id`.
+- **Empty optional fields** are never sent as taxonomy terms (UI guards
+  + disabled empty submits) and the backend ignores empty/whitespace
+  classification values. All user-facing errors are mapped to friendly
+  fa/en messages; raw English validation strings never show in fa mode.
+- **Register folder** is one click (Windows picker → register + scan);
+  manual path is secondary. Every local-path input (register folder,
+  backup destination, create/move folder, wizard) has a Browse button
+  opening the native folder picker.
+- **UI order pass**: inline SVG icon set replaces emoji icons, aligned
+  icon+label pairs, consistent spacing scale, logical RTL/LTR
+  properties, parchment-theme contrast fixes, book-card text clear of
+  the spine, toast centering in both directions, `all:unset`
+  box-sizing fix that had inflated every button. Screenshot QA of
+  every page (fa/en, night/parchment, 700/1280/1920 widths, short
+  viewport) in `qa-screenshots/` (not in the source zip).
+- **Copywriting pass**: dashboard title is now «دنبال کدام MD
+  می‌گردی؟» / "Which MD are you looking for?"; guidance texts across
+  inbox, shelves, health, backup, trash, wizard, settings and the
+  user guides now say what this is, what to do now and what happens
+  next, step by step.
+- **قفسه‌ی امروز (Today's shelf)** is real: opened/added/edited today,
+  favorites and inbox items (capped), via `GET /api/v1/today-shelf`;
+  each spine is a document (colour/height encode type), hover/focus
+  shows title + reason, click opens it, "+N" leads to the full list,
+  empty state guides to adding a file. Refreshes after add/open/edit/
+  classify/trash through the dashboard payload.
+- **Interconnection audit**: search page always re-runs on entry (no
+  stale results after add/remove/register/restore); permanent delete
+  and library removal purge favorites/views/feedback/FTS rows (no
+  orphans; diagnostics now counts orphan FTS/favorites); integration
+  tests exercise add→search/inbox/shelves/counts, trash→restore→
+  permanent, archive, move+link rewrite, taxonomy rename/delete,
+  synonym add/delete, register/unregister, backup chain, and token
+  guard on every state-changing route (enumerated).
+- **Final bundle (standing rule)**: every correction ships as ONE
+  complete bundle zip with the ready Windows exe at top level,
+  README-START, installer, and `source/` with the full source, docs
+  and audit report. GitHub Release assets remain as before.
+- Tests: backend 107 passed (91 prior + 16 new), frontend 10 passed
+  (6 prior + 4 new), typecheck + production build green, live UI
+  smoke (add via card → shelf → open → search → inbox) verified.
+
 ## 1.0.1 — §11 final audit fixes + private launch
 
 - Security: fenced-code language whitelist (was stored XSS via attribute

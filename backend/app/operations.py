@@ -779,6 +779,7 @@ def permanent_delete(store: Store, trash_id: int, confirm: bool) -> dict:
         src.parent.rmdir()
     except OSError:
         pass
+    store.purge_document_refs([item["document_id"]])
     with store.lock:
         store.conn.execute("UPDATE trash_items SET status='deleted' WHERE id=?", (trash_id,))
         store.conn.execute("DELETE FROM documents WHERE id=?", (item["document_id"],))

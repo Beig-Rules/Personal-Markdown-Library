@@ -380,9 +380,8 @@ def apply_classification(store: Store, doc_id: str, values: dict,
             store.conn.execute(
                 "DELETE FROM doc_meta WHERE document_id=? AND source='user'", (doc_id,))
         for key in SINGLE_KEYS:
-            value = values.get(key)
+            value = str(values.get(key) or "").strip()[:80].strip()
             if value:
-                value = str(value).strip()[:80]
                 if not replace:
                     store.conn.execute(
                         "DELETE FROM doc_meta WHERE document_id=? AND key=? AND source='user'",

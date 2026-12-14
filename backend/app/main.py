@@ -102,7 +102,7 @@ class SettingsIn(BaseModel):
 
 
 class CreateDocIn(BaseModel):
-    library_id: str
+    library_id: str | None = None
     folder: str = ""
     filename: str
     template: str = "frontmatter"
@@ -228,6 +228,25 @@ def create_app(data_dir: Path | None = None, port: int | None = None,
     app.state.watcher = watcher
     app.state.backups = backups
 
+    def _default_library() -> dict:
+        """The managed library behind one-action file adding.
+
+        Adding a file must never require registering a folder first
+        (correction #1): uploads land in app-data/library/_library-inbox,
+        created on first use. Registered folders stay indexed in place.
+        """
+        root = (data_dir / "library").resolve()
+        for lib in store.list_libraries():
+            if Path(lib["root_path"]).resolve() == root:
+                return lib
+        root.mkdir(parents=True, exist_ok=True)
+        name = "کتابخانه‌ی من" if store.get_setting("language", "fa") == "fa" else "My Library"
+        lib = store.add_library(str(root), name)
+        watcher.add_library(lib)
+        return lib
+
+    app.state.default_library = _default_library
+
     @app.exception_handler(Exception)
     async def unhandled(request: Request, exc: Exception):
         diag.record_error(store, data_dir, "http",
@@ -333,7 +352,75 @@ def create_app(data_dir: Path | None = None, port: int | None = None,
                 "SELECT d.* FROM recent_views v JOIN documents d ON d.id=v.document_id"
                 " WHERE d.status='active' ORDER BY v.viewed_at DESC LIMIT 8").fetchall()]
         return {"stats": stats, "recent": recent, "recently_viewed": viewed,
-                "libraries": store.list_libraries()}
+                "libraries": store.list_libraries(),
+                "today_shelf": _today_shelf()}
+
+    def _today_shelf(limit: int = 14) -> dict:
+        """قفسه‌ی امروز: real documents, honestly labelled.
+
+        Primary logic, in order: opened today (most recent first),
+        added today, edited today, favorites (pinned), then inbox items
+        awaiting classification (max 5). Local-timezone day boundary.
+        """
+        from datetime import datetime, timezone
+        local_now = datetime.now().astimezone()
+        midnight = local_now.replace(hour=0, minute=0, second=0, microsecond=0)
+        midnight_ts = midnight.timestamp()
+        with store.lock:
+            rows = store.conn.execute(
+                "SELECT d.*, v.viewed_at AS _viewed_at,"
+                " (SELECT 1 FROM favorites f WHERE f.document_id=d.id) AS _fav"
+                " FROM documents d LEFT JOIN recent_views v ON v.document_id=d.id"
+                " WHERE d.status='active'").fetchall()
+        scored = []
+        for r in rows:
+            d = dict(r)
+            reasons, rank, stamp = [], 99, 0.0
+            viewed = d.pop("_viewed_at", None)
+            fav = bool(d.pop("_fav", None))
+            if viewed:
+                try:
+                    v_ts = datetime.fromisoformat(viewed).timestamp()
+                except ValueError:
+                    v_ts = 0.0
+                if v_ts >= midnight_ts:
+                    reasons.append("opened_today"); rank = min(rank, 0); stamp = max(stamp, v_ts)
+            indexed_ts = 0.0
+            try:
+                indexed_ts = datetime.fromisoformat(d["indexed_at"]).timestamp()
+            except (ValueError, TypeError):
+                pass
+            if indexed_ts >= midnight_ts:
+                reasons.append("added_today"); rank = min(rank, 1); stamp = max(stamp, indexed_ts)
+            if d["mtime"] >= midnight_ts:
+                reasons.append("edited_today"); rank = min(rank, 2); stamp = max(stamp, d["mtime"])
+            if fav:
+                reasons.append("favorite"); rank = min(rank, 3)
+            if d["classification"] == "inbox":
+                reasons.append("inbox"); rank = min(rank, 4)
+            if reasons:
+                scored.append((rank, -stamp, d, reasons))
+        scored.sort(key=lambda x: (x[0], x[1]))
+        # Inbox contribution is capped so it cannot crowd out today's work.
+        picked, inbox_used = [], 0
+        for rank, neg, d, reasons in scored:
+            if rank == 4:
+                if inbox_used >= 5:
+                    continue
+                inbox_used += 1
+            picked.append((d, reasons))
+        total = len(picked)
+        items = []
+        for doc, reasons in zip(store.doc_dicts([d for d, _ in picked[:limit]]),
+                                [r for _, r in picked[:limit]]):
+            doc["shelf_reasons"] = reasons
+            items.append(doc)
+        return {"date": midnight.date().isoformat(), "total": total,
+                "overflow": max(0, total - limit), "items": items}
+
+    @app.get("/api/v1/today-shelf")
+    def today_shelf():
+        return _today_shelf()
 
     # ---------- libraries ----------
     @app.get("/api/v1/libraries")
@@ -343,7 +430,9 @@ def create_app(data_dir: Path | None = None, port: int | None = None,
     @app.post("/api/v1/libraries")
     def add_library(body: LibraryIn):
         try:
-            lib = store.add_library(body.path, body.name, body.exclusions, body.managed_subdir)
+            lib = store.add_library(body.path.strip(), (body.name or "").strip() or None,
+                                    body.exclusions,
+                                    (body.managed_subdir or "").strip() or "_library-inbox")
         except ValueError as e:
             raise HTTPException(400, str(e))
         watcher.add_library(lib)
@@ -384,10 +473,13 @@ def create_app(data_dir: Path | None = None, port: int | None = None,
 
     # ---------- imports ----------
     @app.post("/api/v1/imports")
-    async def imports(library_id: str = Form(...), files: list[UploadFile] = File(...)):
-        lib = store.get_library(library_id)
+    async def imports(library_id: str | None = Form(None),
+                      files: list[UploadFile] = File(...)):
+        # One-action add: no library, classification or form required.
+        lib = store.get_library(library_id) if (library_id or "").strip() else _default_library()
         if not lib:
             raise HTTPException(404, "library not found")
+        library_id = lib["id"]
         root = Path(lib["root_path"])
         dest_dir = root / lib["managed_subdir"]
         # Check before mkdir: a symlinked managed folder must not create
@@ -431,9 +523,19 @@ def create_app(data_dir: Path | None = None, port: int | None = None,
                     n += 1
             rel = dest.relative_to(root).as_posix()
             store.reconcile_paths(library_id, [str(dest)])
+            with store.lock:
+                row = store.conn.execute(
+                    "SELECT id FROM documents WHERE library_id=? AND rel_path=?",
+                    (library_id, rel)).fetchone()
             report.append({"filename": name, "status": "imported_renamed" if renamed else "imported",
-                           "rel_path": rel})
-        return {"results": report}
+                           "rel_path": rel, "document_id": row["id"] if row else None})
+        counts = {
+            "imported": sum(1 for r in report if r["status"].startswith("imported")),
+            "duplicates": sum(1 for r in report if r["status"] == "duplicate"),
+            "rejected": sum(1 for r in report if r["status"].startswith("rejected")),
+        }
+        return {"results": report, "counts": counts,
+                "library": store.get_library(library_id)}
 
     # ---------- documents ----------
     @app.get("/api/v1/documents")
@@ -576,8 +678,10 @@ def create_app(data_dir: Path | None = None, port: int | None = None,
 
     @app.post("/api/v1/documents")
     def create_document(body: CreateDocIn):
-        return _op(ops.create_document, store, body.library_id, body.folder,
-                   body.filename, body.template, body.title, body.content)
+        library_id = (body.library_id or "").strip() or _default_library()["id"]
+        return _op(ops.create_document, store, library_id, (body.folder or "").strip(),
+                   body.filename.strip(), body.template,
+                   (body.title or "").strip() or None, body.content)
 
     @app.get("/api/v1/documents/{doc_id}/editor")
     def editor(doc_id: str):
@@ -838,11 +942,13 @@ def create_app(data_dir: Path | None = None, port: int | None = None,
 
     @app.post("/api/v1/backups")
     def backups_create(body: BackupCreateIn):
-        return _bk_op(backups.create, "manual", body.include_documents, body.destination)
+        return _bk_op(backups.create, "manual", body.include_documents,
+                      (body.destination or "").strip() or None)
 
     @app.put("/api/v1/backups/settings")
     def backups_settings(body: BackupSettingsIn):
-        values = {k: v for k, v in body.model_dump().items() if v is not None}
+        values = {k: (v.strip() or None) if isinstance(v, str) else v
+                  for k, v in body.model_dump().items() if v is not None}
         return _bk_op(backups.update_settings, values)
 
     @app.post("/api/v1/backups/{backup_id}/verify")

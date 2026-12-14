@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, post, put, uploadFiles, Library } from './api';
+import { friendlyError } from './errors';
+import { Icon, BrowseButton } from './icons';
 
 export type Lang = 'fa' | 'en';
 
 const S = {
   fa: {
-    backups: 'بکاپ و بازیابی', createBackup: 'ساخت بکاپ', includeDocs: 'شامل کپی همه‌ی سندها',
+    backups: 'بکاپ و بازیابی', createBackup: 'ساخت بکاپ',
+    backupGuide: 'قدم اول: با «ساخت بکاپ» یک نسخه‌ی پشتیبان بگیر. برای برگرداندن، اول «پیش‌نمایش بازیابی» را ببین تا بدانی چه چیزی تغییر می‌کند، بعد انتخاب کن و «انجام بازیابی» را بزن. هیچ فایلی بدون انتخاب تو بازنویسی نمی‌شود.', includeDocs: 'شامل کپی همه‌ی سندها',
     estimate: 'حجم تقریبی', docs: 'سند', verify: 'بررسی هش', verified: 'هش‌ها سالم‌اند ✨',
     corrupt: 'خرابی پیدا شد', delete: 'حذف بکاپ', confirmDelete: 'مطمئنم؛ حذف شود',
     restore: 'بازیابی', preview: 'پیش‌نمایش بازیابی', manual: 'دستی', scheduled: 'زمان‌بندی‌شده',
@@ -19,21 +22,23 @@ const S = {
     copy: 'به‌صورت کپی جدا برگردان', identical: 'یکسان', conflict: 'متفاوت',
     missingDisk: 'روی دیسک نیست', applyRestore: 'انجام بازیابی', cancel: 'انصراف',
     safetyNote: 'قبل از بازیابی وضعیت، از وضعیت فعلی یک بکاپ ایمنی خودکار گرفته می‌شود.',
-    none: 'هنوز بکاپی نیست', diagnostics: 'عیب‌یابی', version: 'نسخه',
+    none: 'هنوز بکاپی نیست؛ با «ساخت بکاپ» اولین نسخه را بگیر.', diagnostics: 'عیب‌یابی', version: 'نسخه',
     dbIntegrity: 'سلامت دیتابیس', indexOk: 'یکپارچگی ایندکس', ok: 'سالم ✨', bad: 'مشکل دارد',
     recentErrors: 'خطاهای اخیر', exportDiag: 'خروجی عیب‌یابی (بدون راز و مسیر شخصی)',
     autostart: 'اجرا هنگام ورود به ویندوز', autostartOff: 'این گزینه فقط روی ویندوز است',
-    welcome: 'به تالار کتابخانه خوش آمدی 🏰', welcomeSub: 'چند قدم کوتاه تا کتابخانه‌ات روشن شود؛ هر وقت خواستی می‌توانی رد کنی و بعداً از تنظیمات ادامه بدهی.',
-    stepLang: 'زبان و تم', stepFolder: 'اولین پوشه یا فایل‌ها', stepBackup: 'بکاپ خودکار',
-    next: 'ادامه', back: 'بازگشت', skipWizard: 'فعلاً رد کن', finish: 'پایان و ورود به تالار ✨',
+    welcome: 'به کتابخانه‌ی MD خوش آمدی', welcomeSub: 'در سه قدم کوتاه آماده می‌شوی: ۱) زبان و تم، ۲) افزودن اولین فایل یا پوشه، ۳) بکاپ خودکار. هر قدم را می‌توانی رد کنی و بعداً از تنظیمات ادامه بدهی.',
+    stepLang: 'زبان و تم', stepFolder: 'افزودن اولین فایل یا پوشه', stepBackup: 'بکاپ خودکار',
+    next: 'ادامه', back: 'بازگشت', skipWizard: 'فعلاً رد کن', finish: 'پایان؛ برو به داشبورد',
     night: 'تالار شب', light: 'تالار روشن', folderPath: 'مسیر کامل پوشه‌ی اسناد',
     nativePick: 'انتخاب با پنجره‌ی ویندوز', managed: 'نام پوشه‌ی مدیریت‌شده برای بارگذاری‌ها',
-    register: 'ثبت پوشه', registered: 'ثبت شد ✨', importFiles: 'یا فایل مارک‌داون بارگذاری کن',
+    register: 'ثبت پوشه', registered: 'ثبت شد ✨', importFiles: 'افزودن فایل MD (سریع‌ترین راه)',
+    stepFolderGuide: 'سریع‌ترین راه: فایل‌های MD را همین حالا اضافه کن؛ همان لحظه در کتابخانه دیده و جستجو می‌شوند. اگر همه‌ی فایل‌هایت در یک پوشه‌اند، به‌جای آن پوشه را ثبت کن تا همان‌جا خوانده شوند.',
     backupOptIn: 'بکاپ زمان‌بندی‌شده فعال شود', resumeWizard: 'ادامه‌ی راه‌اندازی اولیه',
     noTelemetry: 'هیچ داده‌ای به بیرون فرستاده نمی‌شود؛ عیب‌یابی کاملاً محلی است.',
   },
   en: {
-    backups: 'Backup & Restore', createBackup: 'Create backup', includeDocs: 'Include a copy of all documents',
+    backups: 'Backup & Restore', createBackup: 'Create backup',
+    backupGuide: 'Step one: press “Create backup” to take a snapshot. To restore, first open “Restore preview” to see exactly what will change, then choose and press “Restore now”. Nothing is overwritten without your choice.', includeDocs: 'Include a copy of all documents',
     estimate: 'Estimated size', docs: 'documents', verify: 'Verify hashes', verified: 'Hashes are healthy ✨',
     corrupt: 'Corruption found', delete: 'Delete backup', confirmDelete: 'Yes, delete it',
     restore: 'Restore', preview: 'Restore preview', manual: 'Manual', scheduled: 'Scheduled',
@@ -47,16 +52,17 @@ const S = {
     copy: 'Restore as a separate copy', identical: 'identical', conflict: 'different',
     missingDisk: 'missing on disk', applyRestore: 'Restore now', cancel: 'Cancel',
     safetyNote: 'A safety snapshot of the current state is taken automatically before restoring app state.',
-    none: 'No backups yet', diagnostics: 'Diagnostics', version: 'Version',
+    none: 'No backups yet — press “Create backup” to take the first one.', diagnostics: 'Diagnostics', version: 'Version',
     dbIntegrity: 'Database integrity', indexOk: 'Index consistency', ok: 'healthy ✨', bad: 'has problems',
     recentErrors: 'Recent errors', exportDiag: 'Export diagnostics (secrets/paths scrubbed)',
     autostart: 'Start when I sign in to Windows', autostartOff: 'This toggle is Windows-only',
-    welcome: 'Welcome to the library hall 🏰', welcomeSub: 'A few short steps to light your library; skip any time and resume later from Settings.',
-    stepLang: 'Language & theme', stepFolder: 'First folder or files', stepBackup: 'Automatic backup',
-    next: 'Continue', back: 'Back', skipWizard: 'Skip for now', finish: 'Finish and enter the hall ✨',
+    welcome: 'Welcome to your MD library', welcomeSub: 'Three short steps: 1) language and theme, 2) add your first files or folder, 3) automatic backup. Skip any step and resume later from Settings.',
+    stepLang: 'Language & theme', stepFolder: 'Add first files or folder', stepBackup: 'Automatic backup',
+    next: 'Continue', back: 'Back', skipWizard: 'Skip for now', finish: 'Finish — go to dashboard',
     night: 'Night hall', light: 'Light hall', folderPath: 'Full path of your documents folder',
     nativePick: 'Pick with Windows dialog', managed: 'Managed folder name for uploads',
-    register: 'Register folder', registered: 'Registered ✨', importFiles: 'Or upload Markdown files',
+    register: 'Register folder', registered: 'Registered ✨', importFiles: 'Add MD files (fastest way)',
+    stepFolderGuide: 'Fastest way: add MD files right now; they appear in the library and in search immediately. If all your files live in one folder, register that folder instead and they are read in place.',
     backupOptIn: 'Enable scheduled backups', resumeWizard: 'Resume first-run setup',
     noTelemetry: 'Nothing is sent anywhere; diagnostics are fully local.',
   },
@@ -88,7 +94,7 @@ export function BackupPage({ lang, say, setError, refresh }: any) {
       const r = await api('/api/v1/backups');
       setBackups(r.backups); setCfg(r.settings);
       setEstimate(await api(`/api/v1/backups/estimate?include_documents=${includeDocs}`));
-    } catch (e: any) { setError(e.message); }
+    } catch (e: any) { setError(friendlyError(e, lang)); }
   }, [includeDocs, setError]);
   useEffect(() => { load(); }, [load]);
 
@@ -97,7 +103,8 @@ export function BackupPage({ lang, say, setError, refresh }: any) {
 
   return (
     <div className="page">
-      <div className="sec"><span className="orn">✦</span><h3>🛡️ {t.backups}</h3><div className="rule"></div></div>
+      <div className="sec"><span className="orn">✦</span><h3><Icon name="shield" size={18} />{t.backups}</h3><div className="rule"></div></div>
+      <p className="page-guide">{t.backupGuide}</p>
       <div className="panel">
         <label className="checkline">
           <input type="checkbox" checked={includeDocs}
@@ -109,13 +116,13 @@ export function BackupPage({ lang, say, setError, refresh }: any) {
           try {
             const r = await post('/api/v1/backups', { include_documents: includeDocs });
             say(r.verification.ok ? t.verified : t.corrupt); load();
-          } catch (e: any) { setError(e.detail?.error ?? e.message); }
-        }}>🛡️ {t.createBackup}</button>
+          } catch (e: any) { setError(friendlyError(e, lang)); }
+        }}><Icon name="shield" size={16} />{t.createBackup}</button>
       </div>
 
       {cfg && (
         <div className="panel">
-          <h3>⏰ {t.schedule}</h3>
+          <h3><Icon name="clock" size={18} />{t.schedule}</h3>
           <label className="checkline">
             <input type="checkbox" checked={cfg.schedule_enabled}
               onChange={(e) => setCfg({ ...cfg, schedule_enabled: e.target.checked })} /> {t.schedule}
@@ -133,21 +140,27 @@ export function BackupPage({ lang, say, setError, refresh }: any) {
               onChange={(e) => setCfg({ ...cfg, include_documents: e.target.checked })} /> {t.includeDocs}
           </label>
           <label className="fl">{t.destination}</label>
-          <input type="text" dir="ltr" value={cfg.destination}
-            onChange={(e) => setCfg({ ...cfg, destination: e.target.value })} />
+          <div className="path-row">
+            <input type="text" dir="ltr" value={cfg.destination}
+              onChange={(e) => setCfg({ ...cfg, destination: e.target.value })} />
+            <BrowseButton lang={lang} setError={setError}
+              onPick={(picked) => setCfg({ ...cfg, destination: picked })} />
+          </div>
           {cfg.last_scheduled_at && <p style={{ color: 'var(--muted)' }}>
             {t.lastScheduled}: {cfg.last_scheduled_at}</p>}
-          <button className="btn ghost" style={{ marginTop: 14 }} onClick={async () => {
+          <button className="btn ghost" style={{ marginTop: 14 }}
+            disabled={!(Number(cfg.interval_hours) > 0) || !(Number(cfg.retention) >= 1)}
+            onClick={async () => {
             try {
               const r = await put('/api/v1/backups/settings', {
-                destination: cfg.destination,
+                destination: (cfg.destination ?? '').trim() || null,
                 schedule_enabled: cfg.schedule_enabled,
                 interval_hours: Number(cfg.interval_hours),
                 retention: Number(cfg.retention),
                 include_documents: cfg.include_documents,
               });
               setCfg(r); say('✨'); load();
-            } catch (e: any) { setError(e.detail?.error ?? e.message); }
+            } catch (e: any) { setError(friendlyError(e, lang)); }
           }}>{t.saveSettings}</button>
         </div>
       )}
@@ -164,19 +177,19 @@ export function BackupPage({ lang, say, setError, refresh }: any) {
               try {
                 const r = await post(`/api/v1/backups/${b.id}/verify`);
                 say(r.ok ? t.verified : `${t.corrupt}: ${[...r.corrupt, ...r.missing].join(', ')}`);
-              } catch (e: any) { setError(e.message); }
+              } catch (e: any) { setError(friendlyError(e, lang)); }
             }}>{t.verify}</button>
             <button className="chip" onClick={async () => {
               try { setPreview(await post(`/api/v1/backups/${b.id}/restore/preview`)); }
-              catch (e: any) { setError(e.message); }
+              catch (e: any) { setError(friendlyError(e, lang)); }
             }}>{t.preview}</button>
             {confirmDeleteId === b.id ? (
               <button className="chip" onClick={async () => {
                 try {
                   await post(`/api/v1/backups/${b.id}/delete`, { confirm: true });
                   setConfirmDeleteId(null); load();
-                } catch (e: any) { setError(e.message); }
-              }}>⚠️ {t.confirmDelete}</button>
+                } catch (e: any) { setError(friendlyError(e, lang)); }
+              }}><Icon name="warn" size={15} />{t.confirmDelete}</button>
             ) : (
               <button className="chip" onClick={() => setConfirmDeleteId(b.id)}>{t.delete}</button>
             )}
@@ -211,9 +224,9 @@ export function BackupPage({ lang, say, setError, refresh }: any) {
                       restore_documents: restoreDocs,
                       conflict_policy: policy,
                     });
-                    say(`✨ ${JSON.stringify(r.documents)}`);
+                    say('✨');
                     setPreview(null); load(); refresh();
-                  } catch (e: any) { setError(e.detail?.error ?? e.message); }
+                  } catch (e: any) { setError(friendlyError(e, lang)); }
                 }}>{t.applyRestore}</button>
                 <button className="btn ghost" onClick={() => setPreview(null)}>{t.cancel}</button>
               </div>
@@ -230,13 +243,13 @@ export function DiagnosticsPanel({ lang, say, setError }: any) {
   const [diag, setDiag] = useState<any>(null);
   const [autostart, setAutostart] = useState<any>(null);
   useEffect(() => {
-    api('/api/v1/diagnostics').then(setDiag).catch((e) => setError(e.message));
+    api('/api/v1/diagnostics').then(setDiag).catch((e) => setError(friendlyError(e, lang)));
     api('/api/v1/system/status').then((r) => setAutostart(r.autostart)).catch(() => undefined);
   }, [setError]);
   if (!diag) return null;
   return (
     <div className="panel">
-      <h3>🩺 {t.diagnostics}</h3>
+      <h3><Icon name="health" size={18} />{t.diagnostics}</h3>
       <table className="meta-table"><tbody>
         <tr><td>{t.version}</td><td>{diag.version}</td></tr>
         <tr><td>{t.dbIntegrity}</td><td>{diag.db_integrity}</td></tr>
@@ -256,7 +269,7 @@ export function DiagnosticsPanel({ lang, say, setError }: any) {
             const a = document.createElement('a');
             a.href = r.download_url; a.download = r.filename; a.click();
             say('✨');
-          } catch (e: any) { setError(e.message); }
+          } catch (e: any) { setError(friendlyError(e, lang)); }
         }}>{t.exportDiag}</button>
       </div>
       {autostart && (
@@ -264,7 +277,7 @@ export function DiagnosticsPanel({ lang, say, setError }: any) {
           <input type="checkbox" checked={!!autostart.enabled} disabled={!autostart.supported}
             onChange={async (e) => {
               try { setAutostart(await post('/api/v1/system/autostart', { enabled: e.target.checked })); }
-              catch (err: any) { setError(err.message); }
+              catch (err: any) { setError(friendlyError(err, lang)); }
             }} />
           {t.autostart}{!autostart.supported && <> ({t.autostartOff})</>}
         </label>
@@ -277,7 +290,7 @@ export function FirstRunWizard({ lang, setLang, theme, setTheme, libraries, refr
   const t = S[lang as Lang];
   const [step, setStep] = useState(0);
   const [path, setPath] = useState('');
-  const [managed, setManaged] = useState('_library-inbox');
+  const [managed] = useState('_library-inbox');
   const [registeredId, setRegisteredId] = useState<string | null>(libraries[0]?.id ?? null);
   const [backupOn, setBackupOn] = useState(true);
   const [interval, setIntervalH] = useState('24');
@@ -293,11 +306,11 @@ export function FirstRunWizard({ lang, setLang, theme, setTheme, libraries, refr
         backup_retention: Number(retention),
       });
       refresh(); onDone();
-    } catch (e: any) { setError(e.detail?.error ?? e.message); }
+    } catch (e: any) { setError(friendlyError(e, lang)); }
   };
   const skip = async () => {
     try { await post('/api/v1/first-run/skip'); onDone(); }
-    catch (e: any) { setError(e.message); }
+    catch (e: any) { setError(friendlyError(e, lang)); }
   };
 
   return (
@@ -318,48 +331,53 @@ export function FirstRunWizard({ lang, setLang, theme, setTheme, libraries, refr
               <button className={`chip ${lang === 'fa' ? 'on' : ''}`} onClick={() => setLang('fa')}>فارسی</button>
               <button className={`chip ${lang === 'en' ? 'on' : ''}`} onClick={() => setLang('en')}>English</button>
               <button className="chip" onClick={() => setTheme(theme === 'night' ? 'light' : 'night')}>
-                {theme === 'night' ? `☀️ ${t.light}` : `🌙 ${t.night}`}</button>
+                {theme === 'night' ? t.light : t.night}</button>
             </div>
           </>
         )}
         {step === 1 && (
           <>
+            <p className="panel-sub">{t.stepFolderGuide}</p>
+            <button className="btn" onClick={() => fileRef.current?.click()}>
+              <Icon name="plus" size={16} />{t.importFiles}</button>
+            <div className="form-sep"><span>{t.register}</span></div>
             <label className="fl">{t.folderPath}</label>
-            <input type="text" dir="ltr" value={path} placeholder="D:\Documents\Notes"
-              onChange={(e) => setPath(e.target.value)} />
-            <label className="fl">{t.managed}</label>
-            <input type="text" dir="ltr" value={managed}
-              onChange={(e) => setManaged(e.target.value)} />
+            <div className="path-row">
+              <input type="text" dir="ltr" value={path} placeholder="D:\Documents\Notes"
+                onChange={(e) => setPath(e.target.value)} />
+              <BrowseButton lang={lang} setError={setError} onPick={setPath} />
+            </div>
             <div style={{ display: 'flex', gap: 10, marginTop: 16, flexWrap: 'wrap' }}>
               <button className="btn ghost" onClick={async () => {
                 try {
-                  const r = await post('/api/v1/libraries/pick-folder');
-                  if (r.path) setPath(r.path);
-                } catch (e: any) { setError(e.message); }
+                  const picked = await post('/api/v1/libraries/pick-folder');
+                  if (!picked.path) return;
+                  setPath(picked.path);
+                  const r = await post('/api/v1/libraries',
+                    { path: picked.path, managed_subdir: managed.trim() || '_library-inbox' });
+                  setRegisteredId(r.library.id); say(t.registered); refresh();
+                } catch (e: any) { setError(friendlyError(e, lang)); }
               }}>{t.nativePick}</button>
-              <button className="btn" disabled={!path} onClick={async () => {
+              <button className="btn" disabled={!path.trim()} onClick={async () => {
                 try {
                   const r = await post('/api/v1/libraries',
-                    { path, managed_subdir: managed || '_library-inbox' });
+                    { path: path.trim(), managed_subdir: managed.trim() || '_library-inbox' });
                   setRegisteredId(r.library.id); say(t.registered); refresh();
-                } catch (e: any) { setError(e.detail?.error ?? e.message); }
+                } catch (e: any) { setError(friendlyError(e, lang)); }
               }}>{t.register}</button>
             </div>
-            <p style={{ color: 'var(--muted)' }}>{t.importFiles}</p>
             <input ref={fileRef} type="file" accept=".md,.markdown,.mdx" multiple hidden
               onChange={async (e) => {
                 const files = Array.from(e.target.files ?? []);
                 e.target.value = '';
                 if (!files.length) return;
-                const target = registeredId ?? libraries[0]?.id;
-                if (!target) { setError(t.folderPath); return; }
                 try {
-                  const r = await uploadFiles(target, files);
-                  say(r.results.map((x: any) => `${x.filename}: ${x.status}`).join(' | '));
+                  const r = await uploadFiles(files);
+                  if (r.library?.id) setRegisteredId(r.library.id);
+                  say(`${r.counts?.imported ?? 0} ✨`);
                   refresh();
-                } catch (err: any) { setError(err.message); }
+                } catch (err: any) { setError(friendlyError(err, lang)); }
               }} />
-            <button className="btn ghost" onClick={() => fileRef.current?.click()}>📖 {t.importFiles}</button>
           </>
         )}
         {step === 2 && (

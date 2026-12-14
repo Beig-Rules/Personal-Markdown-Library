@@ -19,6 +19,21 @@ Suggestions are local rules, not ML and not an external AI service.
 Design: magical night-library hall (inspired-by, original assets), Persian RTL
 default + English, parchment light theme. Governing decisions: `DECISIONS.md`.
 
+**Adding files is one action** (v1.0.2): the "افزودن فایل جدید / Add a new
+file" card sits directly under the dashboard search box — drop MD files or
+click to pick; they are added and searchable immediately, no folder
+registration, form or classification required (a managed library is created
+automatically; classification stays optional in the inbox). The sidebar
+"قفسه‌ی امروز / Today's shelf" shows real documents (opened/added/edited
+today, favorites, inbox) as clickable book spines. Every local-path field
+has a Browse button for the native Windows folder picker.
+
+**Delivery (standing rule):** every correction/update ships as ONE complete
+bundle zip (`personal-markdown-library-v<version>-bundle.zip`) containing
+the ready zero-dependency Windows exe at top level, README-START, the
+installer, and `source/` with the full source, docs and audit report —
+plus the GitHub Release assets.
+
 ## Run (development, Linux/macOS/Windows)
 
 ```bash
