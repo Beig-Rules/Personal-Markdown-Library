@@ -247,9 +247,11 @@ def test_chrome_argv_is_argv_list():
     argv = ext.chrome_argv(Path("C:/Chrome/chrome.exe"),
                            Path("C:/data/extension/browser-extension"),
                            "http://127.0.0.1:8766/")
-    assert argv == ["C:/Chrome/chrome.exe",
-                    "--load-extension=C:/data/extension/browser-extension",
-                    "http://127.0.0.1:8766/"]
+    # Path separators are OS-specific; compare normalized.
+    assert [a.replace("\\", "/") for a in argv] == [
+        "C:/Chrome/chrome.exe",
+        "--load-extension=C:/data/extension/browser-extension",
+        "http://127.0.0.1:8766/"]
 
 
 def test_prepare_extension_versioned(tmp_path):
@@ -280,9 +282,10 @@ def test_extension_status_announce_activate(fresh, monkeypatch, tmp_path):
     # Activate requires the main token.
     assert fresh.post("/api/v1/extension/activate").status_code == 403
     # With a fake chrome binary it launches via argv and shortcuts.
-    fake = tmp_path / "chrome"
-    fake.write_text("#!/bin/sh\nexit 0\n")
-    fake.chmod(0o755)
+    # A real executable on every OS (a shell script is not a valid
+    # Win32 application); its arguments are ignored for this test.
+    import sys as _sys
+    fake = Path(_sys.executable)
     monkeypatch.setenv("PML_CHROME_PATH", str(fake))
     monkeypatch.setenv("HOME", str(tmp_path))
     r = fresh.post("/api/v1/extension/activate", headers=HEADERS)
