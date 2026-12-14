@@ -8,4 +8,7 @@ describe('format', () => {
   it('splits comma lists', () => {
     expect(splitList('docker, شبکه,, api')).toEqual(['docker', 'شبکه', 'api']);
   });
+  it('splits Persian comma and semicolon lists', () => {
+    expect(splitList('داکر، شبکه؛ api')).toEqual(['داکر', 'شبکه', 'api']);
+  });
 });

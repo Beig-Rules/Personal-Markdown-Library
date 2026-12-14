@@ -6,7 +6,7 @@
 ; Build: ISCC.exe installer.iss   (or .\build-windows.ps1 -Installer)
 
 #define MyAppName "Personal Markdown Library"
-#define MyAppVersion "1.0.4"
+#define MyAppVersion "1.0.5"
 #define MyAppPublisher "Personal Markdown Library"
 #define MyAppExeName "PersonalMarkdownLibrary.exe"
 

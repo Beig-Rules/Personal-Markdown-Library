@@ -20,7 +20,7 @@ Pop-Location
 
 Write-Host "== Python environment =="
 if (-not (Test-Path .venv-build)) { python -m venv .venv-build }
-& .\.venv-build\Scripts\python.exe -m pip install --upgrade pip; Assert-LastExit "pip upgrade"
+# No unpinned pip self-upgrade: reproducible builds (audit v1.0.5).
 & .\.venv-build\Scripts\python.exe -m pip install -r requirements.txt "pyinstaller==6.11.1" "pystray==0.19.5" "Pillow==11.0.0"; Assert-LastExit "pip install"
 
 Write-Host "== PyInstaller =="

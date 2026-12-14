@@ -258,7 +258,7 @@ def main() -> int:
         print(f"{p.name}: {p.stat().st_size} bytes, {len(names)} files, "
               f"testzip={'OK' if bad is None else bad}")
     print(f"exe sha256: {exe_hash}")
-    print(f"bundle top entries:")
+    print("bundle top entries:")
     with zipfile.ZipFile(bundle) as z:
         for n in z.namelist()[:6]:
             print(" ", n)

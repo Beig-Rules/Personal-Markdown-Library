@@ -64,7 +64,7 @@ function Modal({ title, onClose, children }: any) {
     <div className="modal-back" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="modal" role="dialog" aria-modal="true" aria-label={title}>
         <div className="modal-head"><h3>{title}</h3>
-          <button className="chip" onClick={onClose} aria-label="close">✕</button></div>
+          <button className="chip" onClick={onClose} aria-label="بستن / Close">✕</button></div>
         {children}
       </div>
     </div>

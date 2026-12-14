@@ -37,6 +37,8 @@ CREATE TABLE IF NOT EXISTS documents(
 CREATE INDEX IF NOT EXISTS idx_docs_library ON documents(library_id, status);
 CREATE INDEX IF NOT EXISTS idx_docs_hash ON documents(content_hash);
 CREATE INDEX IF NOT EXISTS idx_docs_fmid ON documents(frontmatter_id);
+CREATE INDEX IF NOT EXISTS idx_docs_status_mtime ON documents(status, mtime DESC);
+CREATE INDEX IF NOT EXISTS idx_docs_status_class ON documents(status, classification, mtime DESC);
 CREATE TABLE IF NOT EXISTS sections(
   id INTEGER PRIMARY KEY AUTOINCREMENT, document_id TEXT NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
   idx INTEGER NOT NULL, heading TEXT NOT NULL, heading_path TEXT NOT NULL,
@@ -46,6 +48,7 @@ CREATE TABLE IF NOT EXISTS doc_meta(
   document_id TEXT NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
   key TEXT NOT NULL, value TEXT NOT NULL, source TEXT NOT NULL,
   PRIMARY KEY(document_id, key, value, source));
+CREATE INDEX IF NOT EXISTS idx_meta_key_value ON doc_meta(key, value);
 CREATE TABLE IF NOT EXISTS links(
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   document_id TEXT NOT NULL REFERENCES documents(id) ON DELETE CASCADE,

@@ -176,3 +176,151 @@ backend operation.
 - Documents list materializes all rows before filtering (fine at
   2k docs, ~104ms; revisit at larger scale). Empty-query search
   considers the 500 most recent documents before filters.
+
+---
+
+# v1.0.5 Full Final Audit (14 Dec 2026)
+
+User instruction: before final delivery, audit everything — all
+functions, all callbacks, all syntax and cleanliness, 100% loading
+speed of all pages, all pipelines and all dependencies.
+
+## Coverage
+
+- **Backend**: all 86 routes enumerated live from the app; token guard
+  verified by test on every state-changing route (announce exempt by
+  design, status-only); Host/Origin middleware, traversal/symlink,
+  XSS rendering, backup/restore round-trip, rebuild equivalence and
+  secrets scan re-checked (clean; no tokens/keys/personal paths in
+  source or bundle).
+- **Frontend callbacks**: 229 `on*` assignments enumerated (112
+  onClick, 43 onChange, 11 onKeyDown, 11 other, 52 callback props),
+  102 buttons, 74 API endpoint templates — every action reaches a
+  real handler/API; no dead buttons; fa/en string parity exact in all
+  tables (App 84/84, classify 49/49, manage 54/54, release 68/68,
+  inject 25/25, popup 22/22, errors 61/61).
+- **Live walkthrough**: server + headless Chromium, 2,000-document
+  corpus, every nav page clicked, shelf spines opened, en/light +
+  fa/night, dropdown opened, document page + Inject button present;
+  **zero console errors**.
+- **Syntax/cleanliness**: `compileall` clean; ruff (F/E9/I) clean
+  across backend+scripts+tests and now a configured gate
+  (`pyproject.toml`, ruff==0.17.7 dev pin); `tsc --noEmit` clean;
+  Vitest green; Vite production build clean (main 265 kB/gzip 82 kB,
+  editor chunk 653 kB/gzip 222 kB lazy-loaded only on the editor
+  page, language chunks on demand); `node --check` clean on all
+  extension scripts; manifest valid.
+
+## Findings fixed (medium and below; no critical/high found)
+
+1. **Wrong-document risk (medium)**: classify form + Inject panel not
+   keyed by document — unsaved edits / minted inject code could carry
+   to a related document. Fixed with `key={doc.id}`.
+2. **Manual intent override dropped** on typing/filter change; search
+   race (stale response overwriting newer); active filter value
+   vanishing from its dropdown. All fixed.
+3. **Backup settings clobbered** by include-documents toggle; restore
+   choices leaking between backup previews. Fixed.
+4. **Extension** attached .md to image-only/disabled file inputs and
+   reported success; popup could inject a stale fetched document;
+   tab-list failure silent. Fixed + node unit test.
+5. **Performance**: documents list materialised every row before
+   pagination (90 ms median @2k docs) — SQL pagination fast path
+   (~15 ms); today-shelf scanned all active documents in Python —
+   SQL prefilter; dashboard per-row metadata — batched; added
+   indexes; archive/trash capped at 500. (The documents-list
+   limitation noted in the v1.0.1 audit is closed.)
+6. **Cleanliness**: 9 unused imports, 1 duplicated normalization key
+   (`ة`), import order — fixed by ruff; hardcoded English strings in
+   fa mode (Audit log, SQLite integrity, modal close label, `٪` in
+   en) fixed; Persian comma `،` now splits lists; keyboard
+   double-activation on favorite star and mouse-only palette row
+   fixed; theme/language persistence failures now surface.
+7. **Lockfile drift**: package-lock root version was stale (1.0.3 vs
+   package.json 1.0.4). Corrected; version consistency across
+   config/package/lock/manifest/installer/pyproject is test-enforced.
+
+Documented lows not churned: double-submit busy states on some
+buttons (server operations are idempotent or conflict-checked),
+no-confirm registry/taxonomy removal (non-file-destructive),
+dead i18n strings (harmless), extension `_locales` (popup itself is
+bilingual), empty-query search considers 500 most recent documents.
+
+## Page loading measurements (2,000 docs, Linux, medians of 5)
+
+| Page / endpoint | Median |
+|---|---|
+| Dashboard API | 33 ms |
+| Today shelf API | 28 ms |
+| Search fa / en | 54 / 47 ms |
+| Search suggestions | 5 ms |
+| Documents list (120) | 15 ms (was 90 ms) |
+| Browse shelves | 3 ms |
+| Inbox list | 3 ms |
+| Health report (full integrity_check) | 76–85 ms |
+| Settings / taxonomy / synonyms | 3 ms |
+| Backups / trash / audit-log | 3 ms |
+| Diagnostics (full integrity_check) | 76 ms |
+| Document get / content / related / suggestions | 13 / 3 / 13 / 3 ms |
+| Dashboard first load (networkidle, headless) | ~1.0–1.4 s |
+| Nav page switch (click + settle, incl. 600 ms wait) | ~0.7 s |
+| Startup to health (source run) | ~1.1–2.1 s |
+| Register + scan/index 2,000 docs | ~2.7–3.2 s |
+
+10,000-doc benchmark: scan+index 20.2 s (496 docs/s), unchanged
+rescan 0.69 s, search median 97 ms / p95 135 ms, incremental
+one-file 91 ms, DB 37 MB. Health/diagnostics keep the full
+`PRAGMA integrity_check` on purpose (correctness over ~70 ms on an
+explicitly opened page; the health endpoint itself caches 60 s).
+
+## Pipelines
+
+- **GitHub Actions windows workflow**: triggers (dispatch + `v*`
+  tags), frontend `npm ci`/build/test, backend tests, one-folder +
+  single-file PyInstaller, version resource, Inno Setup installer,
+  extension zip, secrets-gated signing (clean skip logged when no
+  certificate), smoke tests (health + token-injected dashboard) for
+  both exe shapes, artifacts + SHA256SUMS, Release create/upload
+  with clobber. Hardened in v1.0.5: concurrency serialization,
+  40-minute timeout, pip/npm caches keyed on lockfiles, Chocolatey
+  install retries. Action versions pinned by major (checkout v4,
+  setup-python v5, setup-node v4, upload-artifact v4) — standard
+  practice; SHA pinning deferred.
+- **Local build** (`build-windows.ps1`/`.bat`): exit-code checked
+  after every native call; unpinned pip self-upgrade removed.
+- **Bundle packaging** (`scripts/make_bundle.py`): versioned folder,
+  exe+installer+extension zip+folder+source+docs, testzip verified,
+  hash printed; source file selection excludes venv/node_modules/
+  dist/qa/backups/secrets.
+- **Icon generation**: assets committed (ico + png set), wired into
+  spec/installer/extension.
+- **In-app background pipelines**: filesystem watcher + debounce +
+  300 s reconciliation, scheduled-backup thread (60 s tick, errors
+  recorded to diagnostics, retention prunes scheduled only),
+  single-instance lock with version notice. All covered by tests.
+
+## Dependencies
+
+| Layer | Inventory | Audit result |
+|---|---|---|
+| Backend runtime | fastapi 0.168.0, uvicorn 0.56.0, watchdog 7.1.1, PyYAML 6.0.4, python-multipart 0.0.34 (all exact pins; multipart is FastAPI's upload runtime dep, not imported directly) | `pip-audit`: **no known vulnerabilities** |
+| Backend dev/build | pytest 8.3.4, httpx 0.28.1, ruff 0.17.7 (new), PyInstaller 6.11.1, pystray 0.19.5 + Pillow 11.0.0 (tray extra) | pinned; only outdated are dev-only pytest/httpx minors — not churned |
+| Frontend runtime | react/react-dom 18.3.1, codemirror 6.0.2, lang-markdown 6.5.3, language-data 6.5.2, vazirmatn 5.3.1 | exact pins + lockfile; `npm ci --dry-run` clean |
+| Frontend dev | vite 6.4.6, vitest 2.1.9, typescript 5.9.3, plugin-react 4.7.0, @types/react 18.3.32 | majors behind latest (React 19/Vite 8 exist) — deliberately not churned without a migration reason; no known-vuln signal available |
+| Extension | zero dependencies | manifest MV3, minimal permissions |
+| Build tools | PyInstaller 6.11.1 (pinned), Inno Setup 6.x via Chocolatey (retried; version floats within 6.x) | documented |
+
+`npm audit` could not run: the registry audit endpoint is
+policy-blocked in this environment (`policy_denied`), stated
+honestly rather than claimed clean. Licences: MIT/BSD/Apache/OFL
+components, LGPL pystray optional unmodified, PyInstaller GPL with
+bootloader exception — see THIRD_PARTY_NOTICES.md. No Python hash
+lockfile yet (transitives resolve at build time; direct deps exact-
+pinned) — pin before any public release. Python >=3.11, Node 20 in
+CI; both verified by the Windows runner on every release.
+
+## Tests at ship
+
+Backend and frontend counts are stated in the release report;
+suites must be green locally and on the Windows runner before the
+bundle is delivered.

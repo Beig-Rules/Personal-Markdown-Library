@@ -1,5 +1,44 @@
 # Changelog
 
+## 1.0.5 — full final audit: functions, callbacks, syntax, page speed, pipelines, dependencies
+
+User instruction (14 Dec 2026): before final delivery, audit everything
+and ensure 100% correctness — all functions, all callbacks, all syntax
+and cleanliness, loading speed of all pages, all pipelines and all
+dependencies. Full evidence in AUDIT-REPORT.md (v1.0.5 section).
+
+- **Wrong-document risk fixed**: document page (classify form + Inject
+  panel) is now keyed by document id; unsaved edits or a minted inject
+  code can no longer carry over to a related document.
+- **Search correctness**: manual intent override survives typing and
+  filter changes; stale search responses can no longer overwrite newer
+  results; active filter values stay visible in their dropdowns.
+- **Backup page**: toggling include-documents no longer wipes unsaved
+  backup settings; restore choices reset per backup preview.
+- **Extension**: never attaches a .md to image-only/disabled file
+  inputs (chat box is used instead); editing inject code/port
+  invalidates the fetched document; tab-list failures are visible.
+- **Page speed**: documents list paginates in SQL (90ms -> ~15ms median
+  at 2,000 docs), today-shelf uses a SQL prefilter instead of scanning
+  every document, dashboard recent/viewed use batched metadata, new
+  indexes (status+mtime, status+classification, doc_meta key+value),
+  archive/trash lists capped.
+- **Cleanliness**: ruff gate (F/E9/I) added and clean across backend,
+  scripts and tests; unused imports and a duplicated normalization key
+  removed; frontend typecheck/tests/build clean; extension JS syntax
+  checked; zero console errors in the full page walkthrough.
+- **Pipelines hardened**: workflow concurrency serialization, 40-min
+  timeout, pip/npm caches keyed on lockfiles, Chocolatey Inno Setup
+  install retries; no unpinned pip self-upgrade in the local build.
+- **Dependencies**: pip-audit clean; npm audit endpoint is policy-
+  blocked in this environment (stated honestly); package-lock root
+  version corrected to match package.json (was stale at 1.0.3);
+  version consistency across config/package/lock/manifest/installer/
+  pyproject is now test-enforced. Stable deps deliberately not churned
+  (React 18, Vite 6 lines are current within their majors and clean).
+- Tests: backend 137, frontend 14 (see AUDIT-REPORT for exact counts
+  at ship time).
+
 ## 1.0.4 — hotfix: decided suggestions never reappear; Inject activation guaranteed
 
 User reports (14 Dec 2026): accepted classification suggestions were

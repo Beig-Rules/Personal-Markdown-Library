@@ -227,9 +227,10 @@ cd frontend && npm test && npm run build
   Windows Run key) and are untested on real Windows; dashboard shutdown
   always works.
 - Windows exe/installer built and smoke-tested on a GitHub Actions
-  Windows runner at the §11 launch gate (14 Dec 2026): private repo
-  Beig-Rules/Personal-Markdown-Library, Release v1.0.1 with
-  single-file exe + installer + SHA256SUMS.txt. The exe is unsigned,
+  Windows runner on every release (private repo
+  Beig-Rules/Personal-Markdown-Library; latest Release carries the
+  single-file exe + installer + extension zip + SHA256SUMS.txt).
+  v1.0.5 is the full final audit release — see AUDIT-REPORT.md. The exe is unsigned,
   so SmartScreen warns on first run — see "Code signing &
   SmartScreen" above; the warning remains until a real Authenticode
   certificate is purchased and configured in CI secrets.

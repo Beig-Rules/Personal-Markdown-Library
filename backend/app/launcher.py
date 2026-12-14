@@ -13,9 +13,9 @@ import urllib.request
 import webbrowser
 from pathlib import Path
 
-from .config import APP_VERSION, DEFAULT_PORT, app_data_dir
 from . import extension as ext_mod
 from . import system_extras
+from .config import APP_VERSION, DEFAULT_PORT, app_data_dir
 from .main import create_app
 
 

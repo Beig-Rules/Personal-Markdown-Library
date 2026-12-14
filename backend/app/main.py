@@ -10,27 +10,25 @@ import secrets
 import subprocess
 import sys
 import threading
-from pathlib import Path
-
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from pydantic import BaseModel
 
-from .config import APP_VERSION, app_data_dir, frontend_dist, resource_path
 from . import backup as backup_mod
+from . import classify as cls
 from . import diagnostics as diag
+from . import extension as ext_mod
+from . import operations as ops
 from . import system_extras
-from .normalize import base_normalize
+from .config import APP_VERSION, app_data_dir, frontend_dist, resource_path
+from .operations import OpError
 from .parser import parse_document
 from .render import render_markdown
 from .search import search as run_search
 from .search import suggestions as run_suggestions
-from . import classify as cls
-from . import extension as ext_mod
-from . import operations as ops
-from .operations import OpError
 from .store import EXTENSIONS, MAX_INDEX_BYTES, Store, is_within, now_iso
 from .watcher import LibraryWatcher
 
@@ -376,11 +374,13 @@ def create_app(data_dir: Path | None = None, port: int | None = None,
                 "archived": q("SELECT COUNT(*) c FROM documents WHERE status='archived'"),
                 "trashed": q("SELECT COUNT(*) c FROM trash_items WHERE status='trashed'"),
             }
-            recent = [store.doc_dict(r) for r in store.conn.execute(
-                "SELECT * FROM documents WHERE status='active' ORDER BY mtime DESC LIMIT 12").fetchall()]
-            viewed = [store.doc_dict(r) for r in store.conn.execute(
+            recent_rows = store.conn.execute(
+                "SELECT * FROM documents WHERE status='active' ORDER BY mtime DESC LIMIT 12").fetchall()
+            viewed_rows = store.conn.execute(
                 "SELECT d.* FROM recent_views v JOIN documents d ON d.id=v.document_id"
-                " WHERE d.status='active' ORDER BY v.viewed_at DESC LIMIT 8").fetchall()]
+                " WHERE d.status='active' ORDER BY v.viewed_at DESC LIMIT 8").fetchall()
+        recent = store.doc_dicts(recent_rows)
+        viewed = store.doc_dicts(viewed_rows)
         return {"stats": stats, "recent": recent, "recently_viewed": viewed,
                 "libraries": store.list_libraries(),
                 "today_shelf": _today_shelf()}
@@ -392,16 +392,24 @@ def create_app(data_dir: Path | None = None, port: int | None = None,
         added today, edited today, favorites (pinned), then inbox items
         awaiting classification (max 5). Local-timezone day boundary.
         """
-        from datetime import datetime, timezone
+        from datetime import datetime
         local_now = datetime.now().astimezone()
         midnight = local_now.replace(hour=0, minute=0, second=0, microsecond=0)
         midnight_ts = midnight.timestamp()
+        # SQL prefilter (audit v1.0.5): only documents that can earn a
+        # shelf reason, instead of scanning every active document.
+        from datetime import timezone as _tz
+        midnight_utc = midnight.astimezone(_tz.utc).isoformat()
         with store.lock:
             rows = store.conn.execute(
                 "SELECT d.*, v.viewed_at AS _viewed_at,"
                 " (SELECT 1 FROM favorites f WHERE f.document_id=d.id) AS _fav"
                 " FROM documents d LEFT JOIN recent_views v ON v.document_id=d.id"
-                " WHERE d.status='active'").fetchall()
+                " WHERE d.status='active' AND ("
+                "  v.viewed_at >= ? OR d.indexed_at >= ? OR d.mtime >= ?"
+                "  OR d.classification='inbox'"
+                "  OR EXISTS (SELECT 1 FROM favorites f WHERE f.document_id=d.id))",
+                (midnight_utc, midnight_utc, midnight_ts)).fetchall()
         scored = []
         for r in rows:
             d = dict(r)
@@ -589,19 +597,29 @@ def create_app(data_dir: Path | None = None, port: int | None = None,
                        "tasks": [task] if task else None,
                        "intents": [intent] if intent else None,
                        "platforms": [platform] if platform else None}
+        offset = max(offset, 0)
+        limit = min(max(limit, 1), 500)
+        active = {k: v for k, v in dim_filters.items() if v}
+        if not active:
+            # Fast path (audit v1.0.5): paginate in SQL instead of
+            # materialising every document + its metadata in Python.
+            with store.lock:
+                total = store.conn.execute(
+                    f"SELECT COUNT(*) c FROM documents WHERE {' AND '.join(where)}",
+                    args).fetchone()["c"]
+                rows = store.conn.execute(
+                    f"SELECT * FROM documents WHERE {' AND '.join(where)}"
+                    f" ORDER BY {order} LIMIT ? OFFSET ?",
+                    [*args, limit, offset]).fetchall()
+            return {"total": total, "documents": store.doc_dicts(rows)}
         with store.lock:
             rows = store.conn.execute(
                 f"SELECT * FROM documents WHERE {' AND '.join(where)} ORDER BY {order}",
                 args).fetchall()
         docs = store.doc_dicts(rows)
         from .search import _passes_filters
-        active = {k: v for k, v in dim_filters.items() if v}
-        if active:
-            docs = [d for d in docs if _passes_filters(d, active)]
-        total = len(docs)
-        offset = max(offset, 0)
-        limit = min(max(limit, 1), 500)
-        return {"total": total, "documents": docs[offset:offset + limit]}
+        docs = [d for d in docs if _passes_filters(d, active)]
+        return {"total": len(docs), "documents": docs[offset:offset + limit]}
 
     def _doc_or_404(doc_id: str) -> dict:
         doc = store.get_document(doc_id)
@@ -680,6 +698,7 @@ def create_app(data_dir: Path | None = None, port: int | None = None,
         Contains only extension source — no user data."""
         import io
         import zipfile
+
         from fastapi.responses import Response
         ext_dir = resource_path("browser-extension")
         if not (ext_dir / "manifest.json").exists():

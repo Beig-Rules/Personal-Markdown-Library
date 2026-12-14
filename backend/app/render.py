@@ -9,7 +9,6 @@ import html
 import re
 from urllib.parse import quote
 
-
 # Bounded quantifiers everywhere: an unbounded [^\]]+ on a line of
 # 50k '[' characters backtracks quadratically (measured 79s) and would
 # hang preview of a crafted document.

@@ -122,7 +122,7 @@ export function SuggestionChips({ doc, lang, say, setError, onDone }: {
             <div className="grow">
               <div className="suggest-row">
                 <b>{(t as any)[s.dimension] ?? s.dimension}: {valueLabel(s.value, lang)}</b>
-                <span className="conf-chip">{Math.round(s.confidence * 100)}٪ {t.confidence}</span>
+                <span className="conf-chip">{lang === 'fa' ? `${Math.round(s.confidence * 100).toLocaleString('fa-IR')}٪` : `${Math.round(s.confidence * 100)}%`} {t.confidence}</span>
               </div>
               <div className="sub">{lang === 'fa' ? s.reason_fa : s.reason_en}</div>
             </div>

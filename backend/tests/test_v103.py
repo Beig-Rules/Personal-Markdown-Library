@@ -137,9 +137,9 @@ def test_signing_pipeline_secret_gated():
 
 # ---------- classification dropdowns (every field a dropdown) ----------
 import pytest
+from conftest import HEADERS, TOKEN
 from fastapi.testclient import TestClient
 
-from conftest import HEADERS, TOKEN
 from backend.app.main import create_app
 
 

@@ -3,7 +3,6 @@ Periodic full reconciliation covers lost events and network drives."""
 from __future__ import annotations
 
 import threading
-import time
 from pathlib import Path
 
 from .store import EXTENSIONS, Store

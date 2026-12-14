@@ -23,7 +23,7 @@ import yaml
 _YAML_LOADER = getattr(yaml, 'CSafeLoader', yaml.SafeLoader)
 
 from .parser import parse_document
-from .store import DEFAULT_EXCLUSIONS, EXTENSIONS, MAX_INDEX_BYTES, Store, is_within, now_iso
+from .store import DEFAULT_EXCLUSIONS, MAX_INDEX_BYTES, Store, is_within, now_iso
 
 ARCHIVE_DIR = "_archive"
 TRASH_DIR = ".pml-trash"
@@ -695,14 +695,14 @@ def list_trash(store: Store) -> list[dict]:
     with store.lock:
         rows = store.conn.execute(
             "SELECT t.*, d.title FROM trash_items t JOIN documents d ON d.id=t.document_id"
-            " WHERE t.status='trashed' ORDER BY t.id DESC").fetchall()
+            " WHERE t.status='trashed' ORDER BY t.id DESC LIMIT 500").fetchall()
     return [dict(r) for r in rows]
 
 
 def list_archived(store: Store) -> list[dict]:
     with store.lock:
         rows = store.conn.execute(
-            "SELECT * FROM documents WHERE status='archived' ORDER BY title").fetchall()
+            "SELECT * FROM documents WHERE status='archived' ORDER BY title LIMIT 500").fetchall()
     return store.doc_dicts(rows)
 
 

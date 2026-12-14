@@ -93,11 +93,17 @@ export function BackupPage({ lang, say, setError, refresh }: any) {
   const load = useCallback(async () => {
     try {
       const r = await api('/api/v1/backups');
-      setBackups(r.backups); setCfg(r.settings);
-      setEstimate(await api(`/api/v1/backups/estimate?include_documents=${includeDocs}`));
+      setBackups(r.backups);
+      // Never clobber unsaved settings edits on reload (audit v1.0.5):
+      // cfg is seeded once; explicit save/refresh replaces it.
+      setCfg((prev: any) => prev ?? r.settings);
     } catch (e: any) { setError(friendlyError(e, lang)); }
-  }, [includeDocs, setError]);
+  }, [setError]);
   useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    api(`/api/v1/backups/estimate?include_documents=${includeDocs}`)
+      .then(setEstimate).catch(() => undefined);
+  }, [includeDocs]);
 
   const kindLabel = (k: string) =>
     k === 'scheduled' ? t.scheduled : k === 'safety' ? t.safety : t.manual;
@@ -181,7 +187,7 @@ export function BackupPage({ lang, say, setError, refresh }: any) {
               } catch (e: any) { setError(friendlyError(e, lang)); }
             }}>{t.verify}</button>
             <button className="chip" onClick={async () => {
-              try { setPreview(await post(`/api/v1/backups/${b.id}/restore/preview`)); }
+              try { setRestoreDocs(false); setRestoreState(true); setPreview(await post(`/api/v1/backups/${b.id}/restore/preview`)); }
               catch (e: any) { setError(friendlyError(e, lang)); }
             }}>{t.preview}</button>
             {confirmDeleteId === b.id ? (
@@ -222,7 +228,7 @@ export function BackupPage({ lang, say, setError, refresh }: any) {
                   try {
                     const r = await post(`/api/v1/backups/${b.id}/restore`, {
                       restore_app_state: restoreState,
-                      restore_documents: restoreDocs,
+                      restore_documents: restoreDocs && !!b.include_documents,
                       conflict_policy: policy,
                     });
                     say('✨');

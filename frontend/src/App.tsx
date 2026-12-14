@@ -170,7 +170,8 @@ function BookCard({ doc, lang, i, onOpen, onFav }: {
       }}>
       <div className="type"><span>✦ {typeLabel(eff.type ?? doc.classification, lang)}</span>
         <button className={`star ${doc.favorite ? 'on' : ''}`} title={t.fav} aria-label={t.fav} aria-pressed={doc.favorite}
-          onClick={(e) => { e.stopPropagation(); onFav(doc); }}>{doc.favorite ? '★' : '☆'}</button>
+          onClick={(e) => { e.stopPropagation(); onFav(doc); }}
+          onKeyDown={(e) => e.stopPropagation()}>{doc.favorite ? '★' : '☆'}</button>
       </div>
       <h4>{doc.title}</h4>
       <p>{doc.snippet ?? ''}</p>
@@ -294,7 +295,9 @@ export default function App() {
     return () => { cancelAnimationFrame(raf); removeEventListener('resize', resize); };
   }, []);
 
+  const searchSeq = useRef(0);
   const doSearch = useCallback(async (q: string, f: Record<string, string>, override?: string) => {
+    const seq = ++searchSeq.current;
     setBusy(true);
     try {
       const clean: Record<string, any> = Object.fromEntries(Object.entries(f).filter(([, v]) => v));
@@ -302,16 +305,18 @@ export default function App() {
         if (clean[k]) clean[k] = [clean[k]];
       const r = await post('/api/v1/search',
         { query: q, filters: clean, limit: 60, intent: override || null });
+      if (seq !== searchSeq.current) return; // stale response, newer search won
       setResults(r.results); setIntent(r.intent);
       setIntentDetail(r.intent_detail); setGroups(r.groups);
-    } catch (e: any) { setError(friendlyError(e, lang)); } finally { setBusy(false); }
+    } catch (e: any) { if (seq === searchSeq.current) setError(friendlyError(e, lang)); }
+    finally { if (seq === searchSeq.current) setBusy(false); }
   }, []);
 
   const onQuery = (q: string) => {
     setQuery(q);
     window.clearTimeout(searchTimer.current);
     searchTimer.current = window.setTimeout(async () => {
-      doSearch(q, filters);
+      doSearch(q, filters, intentOverride || undefined);
       if (q.trim()) {
         try { setSuggests((await api(`/api/v1/search/suggestions?q=${encodeURIComponent(q)}`)).suggestions); }
         catch { setSuggests([]); }
@@ -384,11 +389,16 @@ export default function App() {
       [...results, ...docs].map((d) => d.effective?.[key]).filter(Boolean))) as string[];
     const collectList = (key: string) => Array.from(new Set(
       [...results, ...docs].flatMap((d) => d.effective?.[key] ?? []))) as string[];
-    return { type: collect('type'), domain: collect('domain'), status: collect('status'),
-      purpose: collect('purpose'), tasks: collectList('tasks'),
+    const out: Record<string, string[]> = { type: collect('type'), domain: collect('domain'),
+      status: collect('status'), purpose: collect('purpose'), tasks: collectList('tasks'),
       intents: collectList('intents'), platforms: collectList('platforms'),
       tools: collectList('tools') };
-  }, [results, docs]);
+    // Keep the active filter value in its dropdown even when the
+    // current result set no longer contains it (audit v1.0.5).
+    for (const k of Object.keys(out))
+      if (filters[k] && !out[k].includes(filters[k])) out[k] = [filters[k], ...out[k]];
+    return out as typeof out & Record<'type'|'domain'|'status'|'purpose'|'tasks'|'intents'|'platforms'|'tools', string[]>;
+  }, [results, docs, filters]);
 
   return (
     <>
@@ -417,11 +427,11 @@ export default function App() {
           <div className="topbar">
             <button className="chip" onClick={() => {
               const next = theme === 'night' ? 'light' : 'night';
-              setTheme(next); put('/api/v1/settings', { values: { theme: next } }).catch(() => undefined);
+              setTheme(next); put('/api/v1/settings', { values: { theme: next } }).catch((e: any) => setError(friendlyError(e, lang)));
             }}><Icon name={theme === 'night' ? 'sun' : 'moon'} size={16} />{theme === 'night' ? t.light : t.night}</button>
             <button className="chip" onClick={() => {
               const next = lang === 'fa' ? 'en' : 'fa';
-              setLang(next); put('/api/v1/settings', { values: { language: next } }).catch(() => undefined);
+              setLang(next); put('/api/v1/settings', { values: { language: next } }).catch((e: any) => setError(friendlyError(e, next)));
             }}>{lang === 'fa' ? 'English' : 'فارسی'}</button>
             <button className="chip" onClick={() => setCreateOpen(true)}><Icon name="plus" size={16} />{strings(lang).create}</button>
             <button className="chip" onClick={() => setPalette(true)}><Icon name="search" size={16} />{t.palette} <span className="kbd">Ctrl K</span></button>
@@ -508,7 +518,7 @@ export default function App() {
                       options={[{ value: '', label: `${lbl}: ${t.all}` },
                         ...filterValues[key].map((v) => ({ value: v, label: valueLabel(v, lang) }))]}
                       onChange={(v) => {
-                        const f = { ...filters, [key]: v }; setFilters(f); doSearch(query, f);
+                        const f = { ...filters, [key]: v }; setFilters(f); doSearch(query, f, intentOverride || undefined);
                       }} />
                   );
                 })}
@@ -518,14 +528,14 @@ export default function App() {
                     { value: 'fa', label: 'فارسی' }, { value: 'en', label: 'English' },
                     { value: 'mixed', label: 'Mixed' }]}
                   onChange={(v) => {
-                    const f = { ...filters, language: v }; setFilters(f); doSearch(query, f);
+                    const f = { ...filters, language: v }; setFilters(f); doSearch(query, f, intentOverride || undefined);
                   }} />
                 <Dropdown ariaLabel={t.settings} value={filters.library_id ?? ''}
                   placeholder={`${t.settings}: ${t.all}`}
                   options={[{ value: '', label: `${t.settings}: ${t.all}` },
                     ...libraries.map((l) => ({ value: l.id, label: l.name }))]}
                   onChange={(v) => {
-                    const f = { ...filters, library_id: v }; setFilters(f); doSearch(query, f);
+                    const f = { ...filters, library_id: v }; setFilters(f); doSearch(query, f, intentOverride || undefined);
                   }} />
               </div>
               {groups && groups.length > 0 && (
@@ -557,7 +567,7 @@ export default function App() {
 
           {page === 'inbox' && (
             <InboxPage docs={inbox} t={t} lang={lang} onOpen={openDoc}
-              onDone={async () => { setInbox((await api('/api/v1/inbox?limit=120')).documents); refresh(); }}
+              onDone={async () => { try { setInbox((await api('/api/v1/inbox?limit=120')).documents); refresh(); } catch (e: any) { setError(friendlyError(e, lang)); } }}
               say={say} setError={setError} />
           )}
 
@@ -576,11 +586,11 @@ export default function App() {
                 items={health.warnings.map((d: Doc) => ({ title: d.title, sub: d.warnings.join(', '), doc: d }))} onOpen={openDoc} />
               <HealthSection title={t.events} empty={t.none}
                 items={health.events.map((e: any) => ({ title: e.kind, sub: JSON.stringify(e.detail) }))} />
-              <HealthSection title="Audit log" empty={t.none}
+              <HealthSection title={lang === 'fa' ? 'گزارش عملیات' : 'Audit log'} empty={t.none}
                 items={(health.audit_log ?? []).map((a: any) => ({
                   title: `${a.action} — ${a.result}`, sub: `${a.created_at} ${JSON.stringify(a.detail)}`,
                 }))} />
-              <div className="panel">SQLite integrity: <b>{health.db_integrity}</b></div>
+              <div className="panel">{lang === 'fa' ? 'سلامت پایگاه داده:' : 'SQLite integrity:'} <b>{health.db_integrity}</b></div>
             </div>
           )}
 
@@ -589,7 +599,7 @@ export default function App() {
           )}
 
           {page === 'document' && current && content && (
-            <DocumentPage doc={current} content={content} t={t} lang={lang} query={query}
+            <DocumentPage key={current.id} doc={current} content={content} t={t} lang={lang} query={query}
               libraries={libraries}
               onBack={() => goto('documents')} onOpen={openDoc} onFav={toggleFav} say={say} setError={setError}
               onEdit={(d: Doc) => { setEditorDocId(d.id); setPage('editor'); }}
@@ -635,7 +645,7 @@ export default function App() {
             <div className="row" tabIndex={0} role="button" onClick={() => { setPalette(false); goto('search'); }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setPalette(false); goto('search'); } }}><Icon name="search" size={16} /> {t.search}</div>
             <div className="row" tabIndex={0} role="button" onClick={() => { setPalette(false); goto('inbox'); }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setPalette(false); goto('inbox'); } }}><Icon name="inbox" size={16} /> {t.inbox} ({stats.inbox})</div>
             <div className="row" tabIndex={0} role="button" onClick={() => { setPalette(false); goto('health'); }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setPalette(false); goto('health'); } }}><Icon name="health" size={16} /> {t.health}</div>
-            <div className="row" onClick={async () => {
+            <div className="row" tabIndex={0} role="button" onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); (e.currentTarget as HTMLElement).click(); } }} onClick={async () => {
               setPalette(false); say(t.loading);
               try { await post('/api/v1/indexing/rebuild'); say('✨'); refresh(); }
               catch (e: any) { setError(friendlyError(e, lang)); }

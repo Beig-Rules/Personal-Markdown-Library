@@ -151,7 +151,7 @@ export function EditorPage({ docId, lang, onBack, say, setError }: {
           <p>{s.conflictSub}</p>
           <pre className="diff" dir="ltr">{conflict.diff}</pre>
           <div className="modal-actions">
-            <button className="btn ghost" onClick={async () => { await load(); }}>{s.reload}</button>
+            <button className="btn ghost" onClick={async () => { try { await load(); } catch (e: any) { setError(friendlyError(e, lang)); } }}>{s.reload}</button>
             <button className="btn ghost" onClick={() => save({ saveAsCopy: true })}>{s.saveCopy}</button>
             <button className="btn" onClick={() => save({ force: true })}>{s.overwrite}</button>
           </div>

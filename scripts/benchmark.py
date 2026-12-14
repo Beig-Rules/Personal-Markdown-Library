@@ -1,10 +1,15 @@
 """Synthetic-corpus benchmark: scan/index + search latency.
 Usage: python scripts/benchmark.py [count]"""
-import os, shutil, statistics, sys, tempfile, time
+import shutil
+import statistics
+import sys
+import tempfile
+import time
 from pathlib import Path
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from backend.app.store import Store
 from backend.app.search import search
+from backend.app.store import Store
 
 count = int(sys.argv[1]) if len(sys.argv) > 1 else 2000
 tmp = Path(tempfile.mkdtemp(prefix="pml-bench-"))

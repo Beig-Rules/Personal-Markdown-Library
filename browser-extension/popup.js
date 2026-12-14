@@ -74,7 +74,7 @@ function applyLang() {
 
 $('langBtn').addEventListener('click', () => {
   lang = lang === 'fa' ? 'en' : 'fa';
-  chrome.storage?.local?.set({ pmlLang: lang });
+  chrome.storage?.local?.set({ pmlLang: lang })?.catch?.(() => undefined);
   applyLang();
 });
 
@@ -92,13 +92,20 @@ async function fetchDocument() {
     info.style.display = 'block';
     info.textContent = `📄 ${docPayload.title} (${docPayload.filename})`;
     setStatus(t.fetched(docPayload.title), 'ok');
-    chrome.storage?.local?.set({ pmlPort: port });
+    chrome.storage?.local?.set({ pmlPort: port })?.catch?.(() => undefined);
   } catch (e) {
     docPayload = null;
     setStatus(t.fetchFail, 'err');
   }
 }
 $('fetchBtn').addEventListener('click', fetchDocument);
+// Editing code/port after fetching invalidates the fetched document so
+// a stale doc can never be injected (audit v1.0.5).
+for (const id of ['code', 'port']) {
+  $(id).addEventListener('input', () => {
+    if (docPayload) { docPayload = null; $('docInfo').style.display = 'none'; }
+  });
+}
 
 async function injectIntoTab(tab) {
   const t = STR[lang];
@@ -134,7 +141,9 @@ async function injectIntoTab(tab) {
 }
 
 async function listTabs() {
-  const tabs = await chrome.tabs.query({});
+  let tabs = [];
+  try { tabs = await chrome.tabs.query({}); }
+  catch (e) { setStatus(STR[lang].fail, 'err'); return; }
   const box = $('tabs');
   box.innerHTML = '';
   tabs

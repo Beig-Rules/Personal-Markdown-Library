@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "personal-markdown-library"
-version = "1.0.4"
+version = "1.0.5"
 description = "Local-first Markdown library: discovery, safe editing/management, deep classification, backup/restore, Persian/English search"
 requires-python = ">=3.11"
 dependencies = [
@@ -16,7 +16,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest==8.3.4", "httpx==0.28.1"]
+dev = ["pytest==8.3.4", "httpx==0.28.1", "ruff==0.17.7"]
 build = ["pyinstaller==6.11.1"]
 tray = ["pystray==0.19.5", "Pillow==11.0.0"]
 
@@ -25,3 +25,10 @@ packages = ["backend", "backend.app"]
 
 [tool.pytest.ini_options]
 testpaths = ["backend/tests"]
+
+[tool.ruff]
+target-version = "py311"
+
+[tool.ruff.lint]
+# Audit v1.0.5 gate: pyflakes + syntax errors + import order.
+select = ["F", "E9", "I"]

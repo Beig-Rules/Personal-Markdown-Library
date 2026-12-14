@@ -2,10 +2,16 @@ import hashlib
 import os
 from pathlib import Path
 
-from backend.app.normalize import base_normalize, expand_tokens, index_text, query_tokens
+from conftest import HEADERS
+
+from backend.app.normalize import (
+    base_normalize,
+    expand_tokens,
+    index_text,
+    query_tokens,
+)
 from backend.app.parser import parse_document
 from backend.app.search import detect_intent
-from conftest import HEADERS
 
 
 # ---------- normalization ----------

@@ -9,9 +9,10 @@ filter permanently, form saves record accepted decisions for saved
 suggested values, the form merge-syncs accepted values, and
 accept-all / reject-all endpoints exist.
 """
+from conftest import HEADERS
+
 from backend.app.classify import suggestions_for
 from backend.app.store import Store
-from conftest import HEADERS
 
 
 def _doc(client, filename):
@@ -192,7 +193,8 @@ def test_bundle_contains_standalone_extension_zip(tmp_path):
     root = Path(__file__).resolve().parents[2]
     fake_exe = tmp_path / "PersonalMarkdownLibrary.exe"
     fake_exe.write_bytes(b"MZ-fake")
-    fake_setup = tmp_path / "PersonalMarkdownLibrary-Setup-1.0.4.exe"
+    from backend.app.config import APP_VERSION as _V
+    fake_setup = tmp_path / f"PersonalMarkdownLibrary-Setup-{_V}.exe"
     fake_setup.write_bytes(b"MZ-fake-setup")
     sums = tmp_path / "SHA256SUMS.txt"
     sums.write_text("x  PersonalMarkdownLibrary.exe\n")
@@ -203,17 +205,17 @@ def test_bundle_contains_standalone_extension_zip(tmp_path):
          "--sha256sums", str(sums), "--out-dir", str(out)],
         capture_output=True, text=True)
     assert r.returncode == 0, r.stdout + r.stderr
-    bundle = out / "personal-markdown-library-v1.0.4-bundle.zip"
+    bundle = out / f"personal-markdown-library-v{_V}-bundle.zip"
     with zipfile.ZipFile(bundle) as z:
         names = z.namelist()
-        ext_name = ("PersonalMarkdownLibrary-v1.0.4/"
-                    "PersonalMarkdownLibrary-Extension-v1.0.4.zip")
+        ext_name = (f"PersonalMarkdownLibrary-v{_V}/"
+                    f"PersonalMarkdownLibrary-Extension-v{_V}.zip")
         assert ext_name in names
         import io
         inner = zipfile.ZipFile(io.BytesIO(z.read(ext_name)))
         assert "manifest.json" in inner.namelist()  # manifest at root
         assert "popup.html" in inner.namelist()
-    standalone = out / "PersonalMarkdownLibrary-Extension-v1.0.4.zip"
+    standalone = out / f"PersonalMarkdownLibrary-Extension-v{_V}.zip"
     assert standalone.exists()
     with zipfile.ZipFile(standalone) as z:
         assert "manifest.json" in z.namelist()

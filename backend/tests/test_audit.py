@@ -3,9 +3,7 @@ import os
 import sys
 
 import pytest
-
 import yaml
-
 from conftest import HEADERS
 
 
@@ -80,6 +78,7 @@ def test_fenced_code_language_cannot_inject_attributes():
 
 def test_crafted_brackets_do_not_hang_render_or_parser():
     import time
+
     from backend.app.parser import parse_document
     from backend.app.render import render_markdown
     body = "[" * 50000
@@ -103,6 +102,7 @@ def test_yaml_alias_bomb_is_capped():
 
 def test_watcher_restart_after_stop_indexes_again(tmp_path):
     import time
+
     from backend.app.store import Store
     from backend.app.watcher import LibraryWatcher
     root = tmp_path / "docs"; root.mkdir()

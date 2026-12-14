@@ -14,7 +14,7 @@ _CHAR_MAP = {
     "ة": "ه",  # teh marbuta -> heh (index/query only)
     "أ": "ا", "إ": "ا", "آ": "ا", "ٱ": "ا",
     "ؤ": "و", "ئ": "ی", "ى": "ی",
-    "ۀ": "ه", "ة": "ه",
+    "ۀ": "ه",  # heh with yeh above (U+06C0) -> heh
 }
 # Arabic diacritics (harakat, tanwin, shadda, sukun), superscript alef,
 # Quranic marks, and tatweel/kashida.

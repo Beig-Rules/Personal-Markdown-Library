@@ -1,7 +1,8 @@
 """v0.3 deep classification & intent tests."""
+from conftest import HEADERS
+
 from backend.app.classify import detect_intent_detail, suggestions_for
 from backend.app.search import detect_intent
-from conftest import HEADERS
 
 
 def _doc(client, filename):
@@ -281,4 +282,4 @@ def test_v03_endpoints_require_token_and_audit(client):
     actions = [e["action"] for e in client.get("/api/v1/audit-log").json()["entries"]]
     assert "taxonomy_add" in actions and "classify" in actions
     health = client.get("/api/v1/health").json()
-    assert health["version"] == "1.0.4"
+    assert health["version"] == "1.0.5"

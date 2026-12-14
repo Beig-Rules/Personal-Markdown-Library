@@ -18,8 +18,20 @@
 
   // Pure decision logic (unit-tested): candidates are
   // {kind: 'file'|'chat'|'focused', accept?: string, visible?: bool}.
+  function acceptCompatible(accept) {
+    var a = (accept || '').toLowerCase().trim();
+    if (!a || a.indexOf('*/*') >= 0) return true;
+    return /\.md|\.markdown|\.txt|markdown|text\//.test(a);
+  }
+
   function chooseTarget(candidates, mode) {
-    var usable = (candidates || []).filter(function (c) { return c && c.kind; });
+    var usable = (candidates || []).filter(function (c) {
+      if (!c || !c.kind || c.disabled) return false;
+      // Never attach a .md to an input that only accepts e.g. images:
+      // the site would reject it while we report success (audit v1.0.5).
+      if (c.kind === 'file' && !acceptCompatible(c.accept)) return false;
+      return true;
+    });
     function first(kind) {
       return usable.filter(function (c) { return c.kind === kind; })[0] || null;
     }
@@ -57,7 +69,8 @@
       return score(b) - score(a);
     });
     inputs.forEach(function (el) {
-      out.push({ kind: 'file', el: el, accept: el.getAttribute('accept') || '' });
+      if (!el.disabled)
+        out.push({ kind: 'file', el: el, accept: el.getAttribute('accept') || '' });
     });
     for (var i = 0; i < CHAT_SELECTORS.length; i++) {
       var els = doc.querySelectorAll(CHAT_SELECTORS[i]);

@@ -6,9 +6,9 @@ every add/remove is visible everywhere immediately (dashboard counts,
 documents, search, inbox, shelves, today's shelf, health).
 """
 import pytest
+from conftest import HEADERS, TOKEN
 from fastapi.testclient import TestClient
 
-from conftest import HEADERS, TOKEN
 from backend.app.main import create_app
 
 

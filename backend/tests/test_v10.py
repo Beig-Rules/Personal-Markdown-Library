@@ -2,7 +2,6 @@
 import json
 import zipfile
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
 
 from conftest import HEADERS, TOKEN
 
@@ -175,8 +174,9 @@ def test_first_run_state_and_wizard_completion(client, tmp_path):
     settings = client.get("/api/v1/settings").json()
     assert settings["language"] == "en" and settings["theme"] == "light"
     # fresh app with no libraries needs the wizard; skip is resumable
-    from backend.app.main import create_app
     from fastapi.testclient import TestClient
+
+    from backend.app.main import create_app
     app = create_app(data_dir=tmp_path / "fresh", port=8766, token=TOKEN,
                      start_watcher=False)
     with TestClient(app, base_url="http://127.0.0.1:8766") as c:
@@ -196,7 +196,7 @@ def test_diagnostics_and_export_scrubbing(client, tmp_path, library):
     r = client.get("/api/v1/diagnostics")
     assert r.status_code == 200
     d = r.json()
-    assert d["version"] == "1.0.4" and d["db_integrity"] == "ok"
+    assert d["version"] == "1.0.5" and d["db_integrity"] == "ok"
     assert d["index_consistent"] is True
     assert d["counts"]["documents_active"] >= 6
     assert d["recent_errors"]
@@ -217,7 +217,7 @@ def test_diagnostics_and_export_scrubbing(client, tmp_path, library):
 
 def test_system_status_and_autostart_guard(client):
     r = client.get("/api/v1/system/status").json()
-    assert r["version"] == "1.0.4"
+    assert r["version"] == "1.0.5"
     assert "tray_available" in r and "autostart" in r
     import sys
     if not sys.platform.startswith("win"):

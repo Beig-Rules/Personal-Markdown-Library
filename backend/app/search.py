@@ -1,9 +1,8 @@
 """Hybrid explainable search: FTS5 + trigram + weighted field scoring."""
 from __future__ import annotations
 
-import re
-
 import json
+import re
 
 from .classify import detect_intent_detail, related_documents, synonym_expansions
 from .normalize import base_normalize, expand_tokens, query_tokens
