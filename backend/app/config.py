@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 APP_NAME = "PersonalMarkdownLibrary"
-APP_VERSION = "1.0.3"
+APP_VERSION = "1.0.4"
 DEFAULT_PORT = 8766
 
 

@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import io
 import re
 import zipfile
 from pathlib import Path
@@ -115,16 +116,20 @@ def readme_start(version: str, exe_hash: str) -> str:
 8. این بسته کامل است: exe آماده، نصب‌کننده
    (PersonalMarkdownLibrary-Setup-{version}.exe) و پوشه‌ی source با
    سورس کامل، راهنمای کاربر و گزارش آدیت.
-9. اینجکت سند به تب مرورگر: در داشبورد سند را باز کنید، «اینجکت به
-   تب مرورگر» و دکمه‌ی «فعال‌سازی افزونه در کروم» را بزنید؛ کروم با
-   افزونه‌ی آماده باز می‌شود و میانبر دسکتاپ هم ساخته می‌شود تا
-   استفاده‌ی روزمره یک دوبارکلیک باشد. کروم اجازه نمی‌دهد برنامه‌ای
-   افزونه را بی‌سروصدا و دائمی نصب کند (آن روش فقط سازمانی است)؛
-   این نزدیک‌ترین راه خودکار و قانونی است. بعد «ساخت کد اینجکت» را
-   بزنید، کد را در افزونه بچسبانید و تب مقصد (آپلود فایل یا چت هوش
-   مصنوعی) را انتخاب کنید. سند هرگز خودکار ارسال نمی‌شود. راه
-   جایگزین دستی: chrome://extensions ← Developer mode ← Load
-   unpacked ← پوشه‌ی browser-extension داخل بسته.
+9. اینجکت سند به تب مرورگر — دو راه:
+   راه خودکار (اصلی): در داشبورد سند را باز کنید، «اینجکت به تب
+   مرورگر» و دکمه‌ی «باز کردن پنجره‌ی کروم کتابخانه» را بزنید. یک
+   پنجره‌ی کروم جدا با پروفایل خودش و افزونه‌ی فعال باز می‌شود
+   (کروم اصلی‌تان دست نمی‌خورد و لازم نیست بسته شود). تب‌های هوش
+   مصنوعی و چت را در همان پنجره باز کنید؛ بار اول شاید لازم باشد
+   آنجا وارد حسابتان شوید. بعد «ساخت کد اینجکت» را بزنید، کد را در
+   افزونه بچسبانید و تب مقصد را انتخاب کنید. سند هرگز خودکار
+   ارسال نمی‌شود.
+   راه دستی (جایگزین): فایل
+   PersonalMarkdownLibrary-Extension-v{version}.zip داخل همین بسته
+   را اول استخراج کنید، بعد در کروم به chrome://extensions بروید،
+   Developer mode را روشن کنید، Load unpacked را بزنید و پوشه‌ی
+   استخراج‌شده‌ی افزونه را انتخاب کنید.
 
 English:
 1. Double-click PersonalMarkdownLibrary.exe. No install, Python,
@@ -172,17 +177,20 @@ Updating to a new version:
 8. This is the complete bundle: ready exe, installer
    (PersonalMarkdownLibrary-Setup-{version}.exe), and source/ with
    the full source, user guides and audit report.
-9. Inject a document into a browser tab: open a document in the
-   dashboard, press "Inject into browser tab" and "Activate
-   extension in Chrome"; Chrome opens with the prepared extension
-   and a desktop shortcut is created, so day-to-day use is one
-   double-click. Chrome does not allow an app to silently install a
-   permanent extension (that route is enterprise-only); this is the
-   closest fully-automatic legitimate route. Then press "Create
-   inject code", paste the code into the extension and pick the
-   target tab (file upload or AI chat). The document is never
-   auto-sent. Manual fallback: chrome://extensions -> Developer
-   mode -> Load unpacked -> the browser-extension folder.
+9. Inject a document into a browser tab — two routes:
+   Automatic (primary): open a document in the dashboard, press
+   "Inject into browser tab" and "Open the library Chrome window".
+   A separate Chrome window with its own profile and the extension
+   active opens (your main Chrome is untouched and need not close).
+   Open your AI/chat tabs in that window; the first time you may
+   need to sign in there. Then press "Create inject code", paste
+   the code into the extension and pick the target tab. The
+   document is never auto-sent.
+   Manual (fallback): first extract
+   PersonalMarkdownLibrary-Extension-v{version}.zip from this
+   bundle, then in Chrome go to chrome://extensions, turn on
+   Developer mode, press Load unpacked and select the extracted
+   extension folder.
 """
 
 
@@ -210,8 +218,18 @@ def main() -> int:
         if args.sha256sums:
             z.write(args.sha256sums, f"{folder}/SHA256SUMS.txt")
         # Companion browser extension at the bundle top level so the
-        # user can Load-unpacked it straight from the extracted folder.
+        # user can Load-unpacked it straight from the extracted folder,
+        # plus a standalone extension zip (manifest.json at its root)
+        # for manual install from Chrome's Extensions page.
         ext_dir = ROOT / "browser-extension"
+        ext_buf = io.BytesIO()
+        with zipfile.ZipFile(ext_buf, "w", zipfile.ZIP_DEFLATED) as ez:
+            for p in sorted(ext_dir.rglob("*")):
+                if p.is_file():
+                    ez.write(p, p.relative_to(ext_dir).as_posix())
+        ext_zip_name = f"PersonalMarkdownLibrary-Extension-v{version}.zip"
+        z.writestr(f"{folder}/{ext_zip_name}", ext_buf.getvalue())
+        (args.out_dir / ext_zip_name).write_bytes(ext_buf.getvalue())
         for p in sorted(ext_dir.rglob("*")):
             if p.is_file():
                 z.write(p, f"{folder}/browser-extension/{p.relative_to(ext_dir).as_posix()}")

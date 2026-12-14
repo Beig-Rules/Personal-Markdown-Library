@@ -421,6 +421,8 @@ nav button{line-height:1.45;min-height:42px}
 .stat .num{font-family:inherit}
 .grid{align-items:start}
 .suggest-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.suggest-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;margin-bottom:10px}
+.suggest-all{display:flex;flex-wrap:wrap;gap:8px}
 .conf-chip{font-size:11px;color:var(--gold);border:1px solid var(--line);border-radius:99px;padding:1px 9px;white-space:nowrap}
 
 /* parchment theme contrast fixes */

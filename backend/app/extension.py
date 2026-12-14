@@ -6,9 +6,18 @@ registry method is enterprise/policy-only and marks Chrome as
 "managed by your organization"; self-hosted CRX installs are blocked).
 We deliberately do NOT write policy keys. The legitimate automatic
 route: bundle the extension, prepare it in app-data on launch, and
-launch the user's Chrome with --load-extension=<path> from a
-one-click button / desktop shortcut. A future Chrome Web Store
-listing would give permanent one-click install.
+launch Chrome with --load-extension=<path> from a one-click button /
+desktop shortcut. A future Chrome Web Store listing would give
+permanent one-click install.
+
+v1.0.4 root-cause fix: --load-extension into the user's MAIN profile
+is silently ignored whenever Chrome is already running (the normal
+case), so activation appeared to do nothing. The guaranteed path
+launches Chrome with a dedicated app profile
+(--user-data-dir=<app-data>/chrome-profile): a separate Chrome
+instance that always honours --load-extension, regardless of the
+main Chrome's state. The user opens their AI/chat tabs in that
+library window (signing in there once if needed).
 """
 from __future__ import annotations
 
@@ -103,9 +112,22 @@ def find_chrome() -> Path | None:
     return None
 
 
-def chrome_argv(chrome: Path, extension_path: Path, url: str) -> list[str]:
+def profile_dir(data_dir: Path) -> Path:
+    """Dedicated Chrome profile for the library window. Separate from
+    the user's main profile, so --load-extension is always honoured
+    even while their main Chrome is running."""
+    return Path(data_dir) / "chrome-profile"
+
+
+def chrome_argv(chrome: Path, extension_path: Path, url: str,
+                profile: Path | None = None) -> list[str]:
     """Argv list only — never a shell string."""
-    return [str(chrome), f"--load-extension={extension_path}", url]
+    argv = [str(chrome)]
+    if profile is not None:
+        argv += [f"--user-data-dir={profile}",
+                 "--no-first-run", "--no-default-browser-check"]
+    argv += [f"--load-extension={extension_path}", url]
+    return argv
 
 
 def launch_chrome_with_extension(data_dir: Path, url: str) -> dict:
@@ -115,9 +137,12 @@ def launch_chrome_with_extension(data_dir: Path, url: str) -> dict:
     chrome = find_chrome()
     if chrome is None:
         raise FileNotFoundError("chrome not found")
-    argv = chrome_argv(chrome, ext, url)
+    profile = profile_dir(data_dir)
+    profile.mkdir(parents=True, exist_ok=True)
+    argv = chrome_argv(chrome, ext, url, profile=profile)
     subprocess.Popen(argv, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    return {"chrome": str(chrome), "extension_path": str(ext), "url": url}
+    return {"chrome": str(chrome), "extension_path": str(ext), "url": url,
+            "profile": str(profile), "mode": "dedicated-profile"}
 
 
 def create_desktop_shortcut(data_dir: Path, url: str) -> Path | None:
@@ -130,17 +155,23 @@ def create_desktop_shortcut(data_dir: Path, url: str) -> Path | None:
     ext = prepare_extension(data_dir)
     if chrome is None or ext is None:
         return None
+    profile = profile_dir(data_dir)
+    profile.mkdir(parents=True, exist_ok=True)
     if sys.platform.startswith("win"):
         desktop = Path.home() / "Desktop"
         if not desktop.exists():
             desktop = Path(os.environ.get("USERPROFILE", str(Path.home()))) / "Desktop"
         shortcut = desktop / "Personal Markdown Library — Chrome.cmd"
         content = ("@echo off\r\n"
-                   f'start "" "{chrome}" --load-extension="{ext}" "{url}"\r\n')
+                   f'start "" "{chrome}" --user-data-dir="{profile}" '
+                   f'--no-first-run --no-default-browser-check '
+                   f'--load-extension="{ext}" "{url}"\r\n')
     else:
         desktop = Path.home() / "Desktop"
         shortcut = desktop / "Personal Markdown Library — Chrome.sh"
-        content = (f'#!/bin/sh\nexec "{chrome}" --load-extension="{ext}" "{url}"\n')
+        content = (f'#!/bin/sh\nexec "{chrome}" --user-data-dir="{profile}" '
+                   f'--no-first-run --no-default-browser-check '
+                   f'--load-extension="{ext}" "{url}"\n')
     try:
         desktop.mkdir(parents=True, exist_ok=True)
         shortcut.write_text(content, encoding="utf-8")

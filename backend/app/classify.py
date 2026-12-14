@@ -408,6 +408,14 @@ def apply_classification(store: Store, doc_id: str, values: dict,
     Values come from dropdowns (v1.0.3); a brand-new term chosen via
     «+ افزودن گزینه‌ی تازه…» is created in the taxonomy on save, so it
     appears in every dropdown afterwards."""
+    # Suggestions the user is about to save (via the dropdown form or an
+    # accept click) become recorded "accepted" decisions, so they can
+    # never reappear — even if the classification is later edited or
+    # the index rebuilt (v1.0.4 bug: accepted suggestions came back).
+    try:
+        pending = suggestions_for(store, doc_id)
+    except KeyError:
+        pending = []
     singles = {key: _clean_term(values.get(key)) for key in SINGLE_KEYS}
     lists: dict[str, list[str]] = {}
     for key in CLASSIFY_LIST_KEYS:
@@ -450,6 +458,17 @@ def apply_classification(store: Store, doc_id: str, values: dict,
                         (KEY_DIMENSIONS[key], value, value, value, now_iso()))
         store.conn.execute(
             "UPDATE documents SET classification='classified' WHERE id=?", (doc_id,))
+        saved = {key: ({base_normalize(value)} if value else set())
+                 for key, value in singles.items()}
+        saved.update({key: {base_normalize(v) for v in cleaned}
+                      for key, cleaned in lists.items()})
+        for s in pending:
+            if base_normalize(s["value"]) in saved.get(DIMENSION_KEYS[s["dimension"]], set()):
+                store.conn.execute(
+                    "INSERT INTO suggestion_feedback(document_id,dimension,value,decision,created_at)"
+                    " VALUES(?,?,?,?,?) ON CONFLICT(document_id,dimension,value)"
+                    " DO UPDATE SET decision='accepted', created_at=excluded.created_at",
+                    (doc_id, s["dimension"], s["value"], "accepted", now_iso()))
         store.conn.commit()
     audit(store, "classify", doc_id, {"values": {k: v for k, v in values.items() if v}})
     return store.get_document(doc_id)
@@ -543,9 +562,12 @@ def suggestions_for(store: Store, doc_id: str) -> list[dict]:
         sections = store.conn.execute(
             "SELECT heading_path, text_norm FROM sections WHERE document_id=? ORDER BY idx",
             (doc_id,)).fetchall()
-        rejected = {(r["dimension"], base_normalize(r["value"])) for r in store.conn.execute(
+        # Both accepted and rejected decisions are permanent for this
+        # document: a decided suggestion must never be shown again,
+        # whatever happens to the classification afterwards (v1.0.4).
+        decided = {(r["dimension"], base_normalize(r["value"])) for r in store.conn.execute(
             "SELECT dimension, value FROM suggestion_feedback"
-            " WHERE document_id=? AND decision='rejected'", (doc_id,)).fetchall()}
+            " WHERE document_id=?", (doc_id,)).fetchall()}
     eff = doc["effective"]
     title_hay = base_normalize(
         doc["title"] + " " + doc["rel_path"] + " " + doc["filename"] + " "
@@ -578,7 +600,7 @@ def suggestions_for(store: Store, doc_id: str) -> list[dict]:
         if (dim, base_normalize(value)) in seen:
             continue
         seen.add((dim, base_normalize(value)))
-        if (dim, base_normalize(value)) in rejected:
+        if (dim, base_normalize(value)) in decided:
             continue
         key = DIMENSION_KEYS[dim]
         current = eff.get(key)
@@ -621,6 +643,20 @@ def suggestion_decision(store: Store, doc_id: str, dimension: str, value: str,
     audit(store, f"suggestion_{decision}", doc_id,
           {"dimension": dimension, "value": value})
     return {"document": doc, "suggestions": suggestions_for(store, doc_id)}
+
+
+def suggestion_decision_all(store: Store, doc_id: str, decision: str) -> dict:
+    """«پذیرفتن همه» / reject-all: decide every currently shown
+    suggestion at once, with the same permanent feedback recording."""
+    if decision not in ("accepted", "rejected"):
+        raise ValueError("decision must be accepted or rejected")
+    current = suggestions_for(store, doc_id)  # KeyError if doc missing
+    for s in current:
+        suggestion_decision(store, doc_id, s["dimension"], s["value"], decision)
+    audit(store, f"suggestion_{decision}_all", doc_id, {"count": len(current)})
+    return {"document": store.get_document(doc_id),
+            "suggestions": suggestions_for(store, doc_id),
+            "decided": len(current)}
 
 
 # ---------- intent detection v2 ----------

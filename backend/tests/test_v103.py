@@ -236,9 +236,9 @@ def test_inject_extension_zip(fresh):
     import io
     import zipfile
     names = zipfile.ZipFile(io.BytesIO(r.content)).namelist()
-    assert "browser-extension/manifest.json" in names
-    assert "browser-extension/popup.html" in names
-    assert "browser-extension/inject-core.js" in names
+    assert "manifest.json" in names  # manifest at zip root (manual install)
+    assert "popup.html" in names
+    assert "inject-core.js" in names
 
 
 # ---------- Chrome activation (no silent permanent install) ----------

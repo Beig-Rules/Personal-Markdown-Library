@@ -131,8 +131,11 @@ jobs:
         run: |
           Copy-Item dist\PersonalMarkdownLibrary.exe PersonalMarkdownLibrary.exe
           Copy-Item dist\installer\*.exe .
-          $files = Get-ChildItem PersonalMarkdownLibrary-windows-folder.zip, PersonalMarkdownLibrary.exe, PersonalMarkdownLibrary-Setup-*.exe
-          if ($files.Count -lt 3) { throw "expected 3 artifacts, found $($files.Count)" }
+          $ver = (Select-String -Path backend\app\config.py -Pattern 'APP_VERSION = "([^"]+)"').Matches[0].Groups[1].Value
+          $extZip = "PersonalMarkdownLibrary-Extension-v$ver.zip"
+          Compress-Archive -Path browser-extension\* -DestinationPath $extZip -Force
+          $files = Get-ChildItem PersonalMarkdownLibrary-windows-folder.zip, PersonalMarkdownLibrary.exe, PersonalMarkdownLibrary-Setup-*.exe, $extZip
+          if ($files.Count -lt 4) { throw "expected 4 artifacts, found $($files.Count)" }
           $lines = foreach ($f in $files) {
             $hash = (Get-FileHash $f.FullName -Algorithm SHA256).Hash.ToLower()
             "$hash  $($f.Name)"
@@ -146,6 +149,7 @@ jobs:
             PersonalMarkdownLibrary-windows-folder.zip
             PersonalMarkdownLibrary.exe
             PersonalMarkdownLibrary-Setup-*.exe
+            PersonalMarkdownLibrary-Extension-*.zip
             SHA256SUMS.txt
           if-no-files-found: error
       - name: Create GitHub Release with exe + installer + SHA256SUMS
@@ -159,7 +163,7 @@ jobs:
             $ver = (Select-String -Path backend\app\config.py -Pattern 'APP_VERSION = "([^"]+)"').Matches[0].Groups[1].Value
             $tag = "v$ver"
           }
-          $assets = @("PersonalMarkdownLibrary.exe", "PersonalMarkdownLibrary-windows-folder.zip", "SHA256SUMS.txt") +
+          $assets = @("PersonalMarkdownLibrary.exe", "PersonalMarkdownLibrary-windows-folder.zip", "SHA256SUMS.txt") + (Get-ChildItem PersonalMarkdownLibrary-Extension-*.zip).Name +
             (Get-ChildItem PersonalMarkdownLibrary-Setup-*.exe).Name
           gh release view $tag *> $null
           if ($LASTEXITCODE -eq 0) {

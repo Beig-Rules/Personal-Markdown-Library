@@ -196,7 +196,7 @@ def test_diagnostics_and_export_scrubbing(client, tmp_path, library):
     r = client.get("/api/v1/diagnostics")
     assert r.status_code == 200
     d = r.json()
-    assert d["version"] == "1.0.3" and d["db_integrity"] == "ok"
+    assert d["version"] == "1.0.4" and d["db_integrity"] == "ok"
     assert d["index_consistent"] is True
     assert d["counts"]["documents_active"] >= 6
     assert d["recent_errors"]
@@ -217,7 +217,7 @@ def test_diagnostics_and_export_scrubbing(client, tmp_path, library):
 
 def test_system_status_and_autostart_guard(client):
     r = client.get("/api/v1/system/status").json()
-    assert r["version"] == "1.0.3"
+    assert r["version"] == "1.0.4"
     assert "tray_available" in r and "autostart" in r
     import sys
     if not sys.platform.startswith("win"):

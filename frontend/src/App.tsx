@@ -53,7 +53,7 @@ const T = {
     shelfMore: 'سند دیگر — دیدن همه',
     shelfReasons: { opened_today: 'امروز باز شده', added_today: 'امروز اضافه شده',
       edited_today: 'امروز ویرایش شده', favorite: 'علاقه‌مندی', inbox: 'منتظر طبقه‌بندی' } as Record<string, string>,
-    inboxGuide: 'این سندها تازه اضافه شده‌اند. پیشنهاد طبقه‌بندی را بپذیر یا رد کن، یا فرم هر سند را پر کن و «طبقه‌بندی و ذخیره» را بزن. طبقه‌بندی اختیاری است؛ جستجو بدون آن هم کار می‌کند.',
+    inboxGuide: 'این سندها تازه اضافه شده‌اند. اول از دراپ‌داون‌های هر سند انتخاب کن و «طبقه‌بندی و ذخیره» را بزن؛ پیشنهادهای برنامه زیر فرم‌اند و می‌توانی بپذیری یا ردشان کنی. طبقه‌بندی اختیاری است؛ جستجو بدون آن هم کار می‌کند.',
     healthGuide: 'اینجا مشکل‌های کتابخانه را می‌بینی: سند تکراری، فایل گمشده و لینک شکسته. هیچ‌چیز خودکار حذف نمی‌شود؛ تصمیم با توست.',
     registerGuide: 'اگر فایل‌های MD تو در یک پوشه‌اند، آن پوشه را ثبت کن تا همه‌اش خوانده و ایندکس شود. فایل‌ها جابه‌جا نمی‌شوند و همان‌جا می‌مانند.',
     intents: { find: 'پیدا کردن سند', explain: 'توضیح موضوع', filter: 'فیلتر اسناد', compare: 'مقایسه‌ی اسناد', find_prompt: 'پیدا کردن پرامپت', related: 'اسناد مرتبط', create: 'ساختن', fix: 'رفع اشکال', summarize: 'خلاصه‌سازی', learn: 'یادگیری', implement: 'پیاده‌سازی' } as Record<string, string>,
@@ -98,7 +98,7 @@ const T = {
     shelfMore: 'more — see all',
     shelfReasons: { opened_today: 'Opened today', added_today: 'Added today',
       edited_today: 'Edited today', favorite: 'Favorite', inbox: 'Awaiting classification' } as Record<string, string>,
-    inboxGuide: 'These documents were just added. Accept or reject each suggestion, or fill in the form and press “Classify & save”. Classification is optional; search works without it.',
+    inboxGuide: 'These documents were just added. First pick from each document’s dropdowns and press “Classify & save”; the app’s suggestions are below the form to accept or reject. Classification is optional; search works without it.',
     healthGuide: 'Library problems live here: duplicates, missing files and broken links. Nothing is deleted automatically; you decide.',
     registerGuide: 'If your MD files already live in a folder, register it and everything inside is read and indexed. Files are not moved; they stay where they are.',
     intents: { find: 'Find document', explain: 'Explain topic', filter: 'Filter documents', compare: 'Compare documents', find_prompt: 'Find prompt', related: 'Related documents', create: 'Create', fix: 'Fix / troubleshoot', summarize: 'Summarize', learn: 'Learn', implement: 'Implement' } as Record<string, string>,
@@ -773,10 +773,10 @@ function InboxPage({ docs, t, lang, onOpen, onDone, say, setError }: any) {
             <div className="grow"><b>{d.title}</b><div className="sub">{d.abs_path}</div></div>
             <button className="chip" aria-label={d.title} onClick={() => onOpen(d)}><Icon name="book" size={16} /></button>
           </div>
-          <SuggestionChips doc={d} lang={lang} say={say} setError={setError} onDone={onDone} />
           <div style={{ marginTop: 16 }}>
             <ClassifyForm doc={d} lang={lang} say={say} setError={setError} onDone={onDone} />
           </div>
+          <SuggestionChips doc={d} lang={lang} say={say} setError={setError} onDone={onDone} />
         </div>
       ))}
     </div>
@@ -961,10 +961,10 @@ function DocumentPage({ doc, content, t, lang, query, libraries, onBack, onOpen,
       </div>
       <div className="panel">
         <h3>{classifyStrings(lang).classify}</h3>
-        <SuggestionChips doc={doc} lang={lang} say={say} setError={setError} onDone={onChanged} />
         <div style={{ marginTop: 16 }}>
           <ClassifyForm doc={doc} lang={lang} say={say} setError={setError} onDone={onChanged} />
         </div>
+        <SuggestionChips doc={doc} lang={lang} say={say} setError={setError} onDone={onChanged} />
       </div>
       {(doc.sections ?? []).length > 1 && (
         <div className="panel"><h3>{t.sections}</h3>

@@ -94,6 +94,10 @@ class SuggestionDecisionIn(BaseModel):
     decision: str
 
 
+class SuggestionDecisionAllIn(BaseModel):
+    decision: str
+
+
 class OpenIn(BaseModel):
     action: str = "open"  # open | reveal
 
@@ -684,10 +688,10 @@ def create_app(data_dir: Path | None = None, port: int | None = None,
         with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
             for p in sorted(ext_dir.rglob("*")):
                 if p.is_file():
-                    z.write(p, f"browser-extension/{p.relative_to(ext_dir).as_posix()}")
+                    z.write(p, p.relative_to(ext_dir).as_posix())  # manifest at zip root
         return Response(buf.getvalue(), media_type="application/zip", headers={
             "Content-Disposition":
-                'attachment; filename="personal-markdown-library-extension.zip"'})
+                f'attachment; filename="PersonalMarkdownLibrary-Extension-v{APP_VERSION}.zip"'})
 
     @app.get("/api/v1/extension/status")
     def extension_status():
@@ -703,6 +707,8 @@ def create_app(data_dir: Path | None = None, port: int | None = None,
             "chrome_path": str(chrome) if chrome else None,
             "active": bool(seen["at"]) and _time.time() - seen["at"] < 3600,
             "active_version": seen["version"] or None,
+            "profile": str(ext_mod.profile_dir(data_dir)),
+            "mode": "dedicated-profile",
         }
 
     @app.post("/api/v1/extension/announce")
@@ -729,6 +735,16 @@ def create_app(data_dir: Path | None = None, port: int | None = None,
         shortcut = ext_mod.create_desktop_shortcut(data_dir, url)
         result["shortcut"] = str(shortcut) if shortcut else None
         return result
+
+    @app.post("/api/v1/extension/open-extensions-page")
+    def extension_open_page():
+        """Manual-install helper: open chrome://extensions in the
+        library Chrome window (dedicated profile) for Load unpacked."""
+        try:
+            return ext_mod.launch_chrome_with_extension(
+                data_dir, "chrome://extensions")
+        except FileNotFoundError as e:
+            raise HTTPException(404, str(e))
 
     @app.get("/api/v1/documents/{doc_id}/asset")
     def asset(doc_id: str, path: str):
@@ -983,6 +999,10 @@ def create_app(data_dir: Path | None = None, port: int | None = None,
     def suggestion_decision(doc_id: str, body: SuggestionDecisionIn):
         return _cls_op(cls.suggestion_decision, store, doc_id, body.dimension,
                        body.value, body.decision)
+
+    @app.post("/api/v1/documents/{doc_id}/suggestions/decision-all")
+    def suggestion_decision_all(doc_id: str, body: SuggestionDecisionAllIn):
+        return _cls_op(cls.suggestion_decision_all, store, doc_id, body.decision)
 
     @app.get("/api/v1/documents/{doc_id}/related")
     def doc_related(doc_id: str, limit: int = 10):

@@ -6,7 +6,7 @@ fully offline, needs no account, and never sends your documents anywhere.
 
 ## Install
 
-**Windows (recommended):** run `PersonalMarkdownLibrary-Setup-1.0.3.exe`.
+**Windows (recommended):** run `PersonalMarkdownLibrary-Setup-1.0.4.exe`.
 It installs per-user (no admin rights), adds a Start Menu entry, and can
 optionally add a desktop shortcut and start-on-sign-in. Uninstalling keeps
 your app data unless you explicitly choose to remove it; your Markdown
@@ -41,7 +41,7 @@ documents: Windows `%LOCALAPPDATA%\PersonalMarkdownLibrary`, macOS
    enough — Windows locks a running exe, so extracting a new bundle
    over it fails with “file is being used by another process”.
 2. Extract the new bundle zip. It creates its own versioned folder
-   (e.g. `PersonalMarkdownLibrary-v1.0.3/`) beside the old one, so
+   (e.g. `PersonalMarkdownLibrary-v1.0.4/`) beside the old one, so
    nothing running is ever overwritten.
 3. Run the new `PersonalMarkdownLibrary.exe` inside that folder.
    Your data in `%LOCALAPPDATA%\PersonalMarkdownLibrary` is preserved

@@ -10,19 +10,23 @@
 ### فعال‌سازی یک‌کلیکی (راه اصلی)
 
 در داشبورد کتابخانه، پنل «اینجکت به تب مرورگر» یا تنظیمات، دکمه‌ی
-«فعال‌سازی افزونه در کروم» را بزن؛ کروم با افزونه‌ی آماده باز می‌شود
-و میانبر دسکتاپ «Personal Markdown Library — Chrome» ساخته می‌شود.
-کروم اجازه نمی‌دهد برنامه‌ای افزونه را بی‌سروصدا و دائمی داخل
-پروفایل نصب کند (آن روش فقط سازمانی است و کروم را «تحت مدیریت
-سازمان» می‌کند)؛ این نزدیک‌ترین راه خودکار و قانونی است. اگر کروم
-باز است و افزونه فعال نیست، اول کروم را کامل ببند و بعد دکمه را بزن.
+«باز کردن پنجره‌ی کروم کتابخانه» را بزن؛ یک پنجره‌ی کروم جدا با
+پروفایل خودش و افزونه‌ی فعال باز می‌شود و میانبر دسکتاپ
+«Personal Markdown Library — Chrome» هم همان پنجره را باز می‌کند.
+تب‌های هوش مصنوعی و چت را در همان پنجره باز کن (بار اول شاید لازم
+باشد آنجا وارد حسابت شوی). چرا پنجره‌ی جدا؟ کروم اجازه نمی‌دهد
+برنامه‌ای افزونه را داخل پروفایل اصلی نصب کند و وقتی کروم اصلی باز
+است دستور بارگذاری افزونه را نادیده می‌گیرد؛ پنجره‌ی جدا همیشه کار
+می‌کند و کروم اصلی‌ات دست نمی‌خورد.
 
 ### نصب دستی (راه جایگزین، Load unpacked)
 
 1. در کروم یا اج، آدرس `chrome://extensions` را باز کن
    (در اج: `edge://extensions`).
 2. «Developer mode / حالت توسعه‌دهنده» را روشن کن.
-3. «Load unpacked / بارگذاری بدون بسته‌بندی» را بزن و همین پوشه‌ی
+3. «Load unpacked / بارگذاری بدون بسته‌بندی» را بزن و پوشه‌ی
+   استخراج‌شده‌ی `PersonalMarkdownLibrary-Extension` (فایل زیپ
+   داخل بسته را اول استخراج کن) یا همین پوشه‌ی
    `browser-extension` را انتخاب کن.
 4. آیکون افزونه را به نوار ابزار پین کن.
 
@@ -52,19 +56,22 @@ you review and send manually.
 ### One-click activation (main route)
 
 In the library dashboard's Inject panel or Settings, press
-**Activate extension in Chrome**; Chrome opens with the prepared
-extension and a “Personal Markdown Library — Chrome” desktop shortcut
-is created. Chrome does not allow an app to silently install a
-permanent extension into your profile (that route is enterprise-only
-and marks Chrome as “managed by your organization”); this is the
-closest fully-automatic legitimate route. If Chrome is open without
-the extension, close Chrome fully first, then press the button.
+**Open the library Chrome window**; a separate Chrome window with its
+own profile and the extension active opens, and the
+“Personal Markdown Library — Chrome” desktop shortcut opens the same
+window. Open your AI/chat tabs in that window (the first time you may
+need to sign in there). Why a separate window? Chrome does not allow
+an app to install an extension into your main profile, and while your
+main Chrome is open it ignores the load-extension command; the
+separate window always works and your main Chrome is untouched.
 
 ### Manual install (fallback, load unpacked)
 
 1. Open `chrome://extensions` in Chrome (Edge: `edge://extensions`).
 2. Turn on **Developer mode**.
-3. Click **Load unpacked** and select this `browser-extension` folder.
+3. Click **Load unpacked** and select the extracted
+   `PersonalMarkdownLibrary-Extension` folder (extract the zip from
+   the bundle first) or this `browser-extension` folder.
 4. Pin the extension icon to the toolbar.
 
 ### Use

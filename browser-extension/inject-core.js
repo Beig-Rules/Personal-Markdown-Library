@@ -116,7 +116,13 @@
       el.dispatchEvent(new InputEvent('input',
         { bubbles: true, inputType: 'insertText', data: text }));
     }
-    return (el.textContent || '').indexOf(text.slice(0, 40)) >= 0;
+    // Contenteditable composers normalize newlines, so verify on
+    // whitespace-collapsed text (v1.0.4: insert succeeded but the
+    // exact-substring check reported failure).
+    var squash = function (s) {
+      return (s || '').replace(/[^\p{L}\p{N}]+/gu, '');
+    };
+    return squash(el.textContent).indexOf(squash(text).slice(0, 40)) >= 0;
   }
 
   function run(payload) {

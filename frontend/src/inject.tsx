@@ -15,7 +15,7 @@ const STR = {
     title: 'اینجکت به تب مرورگر',
     guide: 'سند را مستقیم داخل تبی که خودت انتخاب می‌کنی بگذار: فیلد آپلود فایل یا باکس چت هوش مصنوعی. داشبورد به‌تنهایی به تب‌های دیگر دسترسی ندارد، پس یک افزونه‌ی همراه کوچک لازم است (یک بار نصب می‌شود). سند هرگز خودکار ارسال نمی‌شود؛ خودت بررسی و ارسال می‌کنی.',
     steps: [
-      'دکمه‌ی «فعال‌سازی افزونه در کروم» را بزن؛ کروم با افزونه‌ی آماده باز می‌شود و میانبر دسکتاپ هم ساخته می‌شود. (راه جایگزین دستی: chrome://extensions ← Developer mode ← Load unpacked ← پوشه‌ی browser-extension داخل بسته.)',
+      'دکمه‌ی «باز کردن پنجره‌ی کروم کتابخانه» را بزن؛ یک پنجره‌ی کروم جدا با افزونه‌ی آماده باز می‌شود و داشبورد کتابخانه داخلش است. تب‌های هوش مصنوعی و چت را در همان پنجره باز کن (بار اول شاید لازم باشد آنجا وارد حسابت شوی).',
       'اینجا «ساخت کد اینجکت» را بزن و کد را کپی کن؛ ۱۰ دقیقه اعتبار دارد و فقط به همین سند دسترسی می‌دهد.',
       'روی آیکون افزونه در نوار ابزار کلیک کن، کد را بچسبان و «گرفتن سند» را بزن.',
       'تب مقصد را انتخاب کن؛ سند به فیلد آپلود پیوست یا در باکس چت گذاشته می‌شود.',
@@ -26,18 +26,25 @@ const STR = {
     fallback: 'بدون افزونه:',
     copyMd: 'کپی متن مارک‌داون', copyPrompt: 'کپی به‌صورت پرامپت آماده',
     downloadMd: 'دانلود فایل MD',
-    activate: 'فعال‌سازی افزونه در کروم',
+    activate: 'باز کردن پنجره‌ی کروم کتابخانه',
+    retry: 'تلاش دوباره',
+    activateFail: 'پنجره‌ی کروم کتابخانه باز نشد. دوباره تلاش کن؛ اگر باز هم نشد، کروم را نصب یا به‌روز کن.',
     extActive: 'افزونه در این مرورگر فعال است ✨',
     extInactive: 'افزونه هنوز در این مرورگر فعال نیست.',
-    extWhy: 'کروم اجازه نمی‌دهد برنامه‌ای افزونه را بی‌سروصدا و دائمی داخل پروفایلت نصب کند؛ آن روش فقط سازمانی است و کروم را «تحت مدیریت سازمان» می‌کند. به‌جای آن، این دکمه کروم خودت را با افزونه‌ی آماده باز می‌کند و یک میانبر دسکتاپ هم می‌سازد تا استفاده‌ی روزمره یک دوبارکلیک باشد. اگر کروم همین حالا باز است و افزونه فعال نیست، اول کروم را کامل ببند و بعد این دکمه را بزن. نصب دائمی یک‌کلیکی در آینده از راه Chrome Web Store ممکن است.',
-    activated: 'کروم با افزونه باز شد ✨ میانبر دسکتاپ هم ساخته شد.',
+    extWhy: 'چرا پنجره‌ی جدا؟ کروم اجازه نمی‌دهد برنامه‌ای افزونه را داخل پروفایل اصلی‌ات نصب کند و وقتی کروم اصلی باز است، دستور بارگذاری افزونه را نادیده می‌گیرد. برای همین برنامه یک پنجره‌ی کروم جدا با پروفایل خودش باز می‌کند که افزونه همیشه داخلش فعال است؛ کروم اصلی‌ات دست نمی‌خورد. میانبر دسکتاپ هم همین پنجره را باز می‌کند.',
+    activated: 'پنجره‌ی کروم کتابخانه با افزونه‌ی فعال باز شد ✨ تب هوش مصنوعی را همان‌جا باز کن.',
     chromeNotFound: 'کروم روی این سیستم پیدا نشد؛ افزونه را دستی با Load unpacked نصب کن (پوشه‌ی browser-extension داخل بسته).',
+    manualTitle: 'راه دستی نصب افزونه:',
+    manualSteps: 'فایل PersonalMarkdownLibrary-Extension را از داخل بسته استخراج کن، بعد در کروم به chrome://extensions برو، Developer mode را روشن کن، Load unpacked را بزن و پوشه‌ی استخراج‌شده را انتخاب کن. یا مسیر پوشه‌ی آماده‌ی افزونه را با دکمه‌ی زیر کپی کن و همان را انتخاب کن.',
+    openExtPage: 'باز کردن صفحه‌ی افزونه‌های کروم',
+    copyPath: 'کپی مسیر پوشه‌ی افزونه',
+    pathCopied: 'مسیر پوشه‌ی افزونه کپی شد ✨',
   },
   en: {
     title: 'Inject into browser tab',
     guide: 'Place this document directly into a tab you choose: a file-upload field or an AI chat box. The dashboard alone cannot access other tabs, so a small companion extension is needed (installed once). The document is never auto-sent; you review and send it yourself.',
     steps: [
-      'Press “Activate extension in Chrome”; Chrome opens with the prepared extension and a desktop shortcut is created. (Manual fallback: chrome://extensions → Developer mode → Load unpacked → the browser-extension folder in the bundle.)',
+      'Press “Open the library Chrome window”; a separate Chrome window opens with the extension ready and the library dashboard inside it. Open your AI/chat tabs in that same window (the first time you may need to sign in there).',
       'Press “Create inject code” here and copy the code; it is valid for 10 minutes and grants access to this document only.',
       'Click the extension icon in the toolbar, paste the code and press “Fetch document”.',
       'Pick the target tab; the document is attached to its upload field or placed in its chat box.',
@@ -48,12 +55,19 @@ const STR = {
     fallback: 'Without the extension:',
     copyMd: 'Copy Markdown text', copyPrompt: 'Copy as ready prompt',
     downloadMd: 'Download .md file',
-    activate: 'Activate extension in Chrome',
+    activate: 'Open the library Chrome window',
+    retry: 'Try again',
+    activateFail: 'The library Chrome window did not open. Try again; if it still fails, install or update Chrome.',
     extActive: 'Extension is active in this browser ✨',
     extInactive: 'Extension is not active in this browser yet.',
-    extWhy: 'Chrome does not allow an app to silently install a permanent extension into your profile; that route is enterprise-only and marks Chrome as “managed by your organization”. Instead, this button opens your Chrome with the prepared extension loaded and creates a desktop shortcut, so day-to-day use is one double-click. If Chrome is already open without the extension, close Chrome fully first, then press this button. Permanent one-click install may come later via the Chrome Web Store.',
-    activated: 'Chrome opened with the extension ✨ A desktop shortcut was created too.',
+    extWhy: 'Why a separate window? Chrome does not allow an app to install an extension into your main profile, and while your main Chrome is open it ignores the load-extension command. So the app opens a separate Chrome window with its own profile where the extension is always active; your main Chrome is untouched. The desktop shortcut opens this same window.',
+    activated: 'The library Chrome window opened with the extension active ✨ Open your AI tab there.',
     chromeNotFound: 'Chrome was not found on this computer; install the extension manually with Load unpacked (browser-extension folder in the bundle).',
+    manualTitle: 'Manual extension install:',
+    manualSteps: 'Extract the PersonalMarkdownLibrary-Extension file from the bundle, then in Chrome go to chrome://extensions, turn on Developer mode, press Load unpacked and select the extracted folder. Or copy the prepared extension folder path with the button below and select that.',
+    openExtPage: 'Open Chrome extensions page',
+    copyPath: 'Copy extension folder path',
+    pathCopied: 'Extension folder path copied ✨',
   },
 } as const;
 
@@ -64,30 +78,68 @@ export function ExtensionActivate({ lang, say, setError }: {
 }) {
   const t = STR[lang];
   const [status, setStatus] = useState<any>(null);
+  const [failed, setFailed] = useState('');
+  const [attempted, setAttempted] = useState(false);
+  const [settled, setSettled] = useState(false);
   const domActive = typeof document !== 'undefined'
     && !!(document.documentElement.dataset as any).pmlExtension;
-  useEffect(() => {
+  const refresh = () => {
     api('/api/v1/extension/status').then(setStatus).catch(() => setStatus(null));
-  }, []);
+  };
+  useEffect(refresh, []);
   const active = domActive || status?.active;
+  const activate = async () => {
+    setFailed('');
+    setAttempted(true);
+    setSettled(false);
+    try {
+      await post('/api/v1/extension/activate');
+      say(t.activated);
+      // Poll briefly: the library window's announce flips status live.
+      [1500, 3500, 6000].forEach((ms) => setTimeout(refresh, ms));
+      setTimeout(() => setSettled(true), 7000);
+    } catch (e: any) {
+      const msg = String(e?.message ?? e);
+      const shown = msg.includes('chrome not found')
+        ? t.chromeNotFound : t.activateFail;
+      setFailed(shown);
+      setError(shown);
+    }
+  };
   return (
     <div>
       <div className="classify-actions" style={{ marginTop: 8 }}>
-        <button className="btn" onClick={async () => {
-          try {
-            await post('/api/v1/extension/activate');
-            say(t.activated);
-          } catch (e: any) {
-            const msg = String(e?.message ?? e);
-            if (msg.includes('chrome not found')) setError(t.chromeNotFound);
-            else setError(friendlyError(e, lang));
-          }
-        }}><Icon name="spark" size={16} />{t.activate}</button>
+        <button className="btn" onClick={activate}>
+          <Icon name="spark" size={16} />{failed ? t.retry : t.activate}</button>
         <span className={active ? 'ok' : 'sub'}
           style={active ? { margin: 0, padding: '8px 14px' } : undefined}>
           {active ? t.extActive : t.extInactive}</span>
       </div>
+      {failed && <p className="panel-sub" role="alert"
+        style={{ marginTop: 10, color: 'var(--danger, #e07a6a)' }}>{failed}</p>}
       <p className="panel-sub" style={{ marginTop: 10 }}>{t.extWhy}</p>
+      {(failed || (attempted && settled && !active)) && (
+        <div style={{ marginTop: 6 }}>
+          <div className="fl">{t.manualTitle}</div>
+          <p className="panel-sub">{t.manualSteps}</p>
+          <div className="classify-actions" style={{ marginTop: 4 }}>
+            <button className="chip" onClick={async () => {
+              try {
+                await post('/api/v1/extension/open-extensions-page');
+              } catch (e: any) { setError(t.activateFail); }
+            }}>{t.openExtPage}</button>
+            <button className="chip" disabled={!status?.extension_path}
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(status.extension_path);
+                  say(t.pathCopied);
+                } catch { setError(status?.extension_path ?? ''); }
+              }}>{t.copyPath}</button>
+            <a className="chip" href="/api/v1/extension.zip" download
+              style={{ textDecoration: 'none' }}>{t.downloadExt}</a>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

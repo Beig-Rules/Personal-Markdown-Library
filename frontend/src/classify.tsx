@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, post, put, del, Doc } from './api';
 import { splitList } from './format';
 import { friendlyError } from './errors';
@@ -21,6 +21,8 @@ const STR = {
     taxonomyHint: 'اصطلاح‌های طبقه‌بندی را اینجا مدیریت کن: اضافه کن، تغییر نام بده، ادغام یا حذف کن. تغییر نام فقط در برنامه اعمال می‌شود و فایل‌ها دست نمی‌خورند.',
     browseGuide: 'سندها بر اساس دسته، موضوع، کار و ابزار چیده شده‌اند. یک مورد را انتخاب کن تا سندهایش را ببینی؛ روی هر سند کلیک کن تا باز شود.',
     suggestions: 'پیشنهاد طبقه‌بندی', accept: 'پذیرفتن', reject: 'رد کردن',
+    acceptAll: 'پذیرفتن همه', rejectAll: 'رد کردن همه',
+    suggestionsGuide: 'پیشنهادها برچسب‌هایی هستند که برنامه از متن سند حدس زده تا جستجو و فیلتر راحت‌تر شود. هر پیشنهادی را بپذیری یا رد کنی، دیگر نشان داده نمی‌شود.',
     confidence: 'اطمینان', classify: 'طبقه‌بندی و ذخیره', project: 'پروژه',
     listHint: 'با ویرگول جدا کن', empty: 'هنوز موردی نیست؛ اول چند سند اضافه و طبقه‌بندی کن.', relatedWhy: 'دلیل ارتباط',
     intentOverride: 'قصد جستجو (دستی)', auto: 'خودکار', entities: 'شناخته‌شده',
@@ -40,6 +42,8 @@ const STR = {
     taxonomyHint: 'Manage classification terms here: add, rename, merge or delete. Renaming applies inside the app only; your files are never touched.',
     browseGuide: 'Documents grouped by category, topic, task and tool. Pick one to see its documents; click a document to open it.',
     suggestions: 'Classification suggestions', accept: 'Accept', reject: 'Reject',
+    acceptAll: 'Accept all', rejectAll: 'Reject all',
+    suggestionsGuide: 'Suggestions are labels the app guessed from the document text so search and filters work better. Once you accept or reject one, it is never shown again.',
     confidence: 'confidence', classify: 'Classify & save', project: 'Project',
     listHint: 'comma separated', empty: 'Nothing yet — add and classify a few documents first.', relatedWhy: 'Relation reason',
     intentOverride: 'Search intent (manual)', auto: 'Automatic', entities: 'Detected',
@@ -92,9 +96,26 @@ export function SuggestionChips({ doc, lang, say, setError, onDone }: {
       onDone?.();
     } catch (e: any) { setError(friendlyError(e, lang)); }
   };
+  const decideAll = async (decision: string) => {
+    try {
+      const r = await post(`/api/v1/documents/${doc.id}/suggestions/decision-all`,
+        { decision });
+      setItems(r.suggestions);
+      say(decision === 'accepted' ? `✨ ${t.acceptAll}` : `✕ ${t.rejectAll}`);
+      onDone?.();
+    } catch (e: any) { setError(friendlyError(e, lang)); }
+  };
   return (
-    <div style={{ marginTop: 14 }}>
-      <div className="fl">{t.suggestions}</div>
+    <div style={{ marginTop: 18 }}>
+      <div className="suggest-head">
+        <div className="fl" style={{ margin: 0 }}>{t.suggestions}</div>
+        <div className="suggest-all">
+          <button className="chip" onClick={() => decideAll('accepted')}>
+            <Icon name="check" size={15} />{t.acceptAll}</button>
+          <button className="chip" onClick={() => decideAll('rejected')}>
+            <Icon name="x" size={15} />{t.rejectAll}</button>
+        </div>
+      </div>
       <div style={{ display: 'grid', gap: 8 }}>
         {items.map((s) => (
           <div className="rowline" key={`${s.dimension}:${s.value}`} style={{ alignItems: 'center' }}>
@@ -208,6 +229,41 @@ export function ClassifyForm({ doc, lang, say, setError, onDone }: {
 
   useEffect(() => { loadTaxonomy().then(setTaxonomy); }, []);
 
+  // Merge-sync with the document's effective classification: when a
+  // suggestion is accepted below, the refreshed doc carries new values
+  // that must appear in these dropdowns — otherwise «طبقه‌بندی و ذخیره»
+  // saved the stale form and wiped the accepted values, and the
+  // suggestions came back (v1.0.4 bug). Additions/removals from the
+  // server are merged in without clobbering unsaved local edits.
+  const prevEff = useRef(eff);
+  useEffect(() => {
+    const prev = prevEff.current;
+    if (prev === eff) return;
+    prevEff.current = eff;
+    setSingle((cur) => {
+      const next = { ...cur };
+      for (const k of SINGLE) {
+        if ((eff[k] ?? '') !== (prev[k] ?? '') && cur[k] === (prev[k] ?? ''))
+          next[k] = eff[k] ?? '';
+      }
+      return next;
+    });
+    setLists((cur) => {
+      const next = { ...cur };
+      for (const k of LISTS) {
+        const before: string[] = prev[k] ?? [];
+        const after: string[] = eff[k] ?? [];
+        const added = after.filter((v) => !before.includes(v));
+        const removed = before.filter((v) => !after.includes(v));
+        if (added.length || removed.length) {
+          next[k] = [...cur[k].filter((v) => !removed.includes(v)),
+            ...added.filter((v) => !cur[k].includes(v))];
+        }
+      }
+      return next;
+    });
+  }, [eff]);
+
   const suggestedFor = (key: string): string[] =>
     (doc.suggestions ?? [])
       .filter((s: Suggestion) => KEY_DIM[key] === s.dimension)
@@ -232,6 +288,7 @@ export function ClassifyForm({ doc, lang, say, setError, onDone }: {
 
   return (
     <div>
+      <p className="panel-sub" style={{ marginBottom: 6 }}>{t.suggestionsGuide}</p>
       <p className="panel-sub">{t.classifyGuide}</p>
       <div className="classify-grid">
         {SINGLE.map((k) => (

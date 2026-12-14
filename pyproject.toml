@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "personal-markdown-library"
-version = "1.0.3"
+version = "1.0.4"
 description = "Local-first Markdown library: discovery, safe editing/management, deep classification, backup/restore, Persian/English search"
 requires-python = ">=3.11"
 dependencies = [

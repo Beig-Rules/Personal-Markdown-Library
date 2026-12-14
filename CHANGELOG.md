@@ -1,5 +1,45 @@
 # Changelog
 
+## 1.0.4 — hotfix: decided suggestions never reappear; Inject activation guaranteed
+
+User reports (14 Dec 2026): accepted classification suggestions were
+shown again after saving; the dropdown section should come first; and
+the Inject extension never came up for installation / injection into
+other tabs did not work.
+
+- **Suggestions bug root cause**: the classify form held stale state,
+  so «طبقه‌بندی و ذخیره» (replace save) wiped the accepted user
+  classification, and `suggestions_for` only filtered *rejected*
+  feedback — accepted suggestions regenerated. Fixes: accepted AND
+  rejected decisions filter permanently (survive restart + index
+  rebuild), form saves record accepted decisions for saved suggested
+  values, and the form merge-syncs newly accepted values into the
+  dropdowns so saving can no longer wipe them.
+- **«پذیرفتن همه» / «رد کردن همه»** (accept-all / reject-all) with the
+  same permanent persistence, plus a clear fa/en guidance line at the
+  top of the classification area explaining what suggestions do.
+- **Layout priority**: dropdown classification section first,
+  suggestions underneath — inbox and document page (screenshot QA
+  fa/en, night/parchment).
+- **Inject activation root cause**: `--load-extension` into the
+  user's main Chrome profile is silently ignored while Chrome is
+  already running (the normal case). Automatic mode now launches a
+  dedicated library Chrome window (`--user-data-dir=<app-data>/
+  chrome-profile` + `--load-extension`), which always loads the
+  extension regardless of the main Chrome; dashboard status is live,
+  failures are visible with retry. Desktop shortcut and installer
+  shortcut use the same guaranteed path. Verified end-to-end in
+  headless Chromium: extension announce/status, popup code fetch +
+  tab listing, chat-box insertion, file-input attach (also fixed a
+  contenteditable verification false-negative).
+- **Manual mode fallback**: standalone
+  `PersonalMarkdownLibrary-Extension-v1.0.4.zip` (manifest.json at
+  zip root) at the bundle top level and as a Release asset; panel
+  surfaces step-by-step manual install (extract → chrome://extensions
+  → Developer mode → Load unpacked) with «باز کردن صفحه‌ی افزونه‌های
+  کروم» and «کپی مسیر پوشه‌ی افزونه» helper buttons when automatic
+  activation fails or stays inactive.
+
 ## 1.0.3 — hotfix: update extraction can no longer hit a locked exe
 
 User report (14 Dec 2026): extracting the v1.0.2 bundle over the
