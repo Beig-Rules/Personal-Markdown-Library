@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.1 — §11 final audit fixes (pre-upload)
+## 1.0.1 — §11 final audit fixes + private launch
 
 - Security: fenced-code language whitelist (was stored XSS via attribute
   injection in preview); CSP `script-src` nonce instead of
@@ -31,9 +31,16 @@
   local/wikilinks in document view now resolve and open, stale-token
   recovery after backend restart, light-theme contrast raised.
 - Audit report: `AUDIT-REPORT.md` (findings, fixes, test counts,
-  measured health/speed). GitHub upload + Windows exe build remain
-  launch-gate steps 6–8 (DECISIONS.md §11), pending repo
-  visibility/licence confirmation.
+  measured health/speed).
+- Launched privately 14 Dec 2026 (DECISIONS.md §11 steps 6–8):
+  private repo Beig-Rules/Personal-Markdown-Library; GitHub Actions
+  Windows build green (backend 91 tests on Windows, one-folder +
+  single-file exe health/dashboard smoke tests); Release v1.0.1 with
+  PersonalMarkdownLibrary.exe (SHA-256
+  b3dee6c4eaef4dcbac6ee99dcfc9e66b3b1eec573da3fb9a6a759ee8e194788e),
+  installer, one-folder zip and SHA256SUMS.txt, read back from the
+  GitHub API. No licence file (private; licence decided before any
+  public distribution).
 
 ## 1.0.0 — backup, installer & release
 
