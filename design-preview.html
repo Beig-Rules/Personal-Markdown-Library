@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>کتابخانه‌ی شخصی — پیش‌نمایش طراحی داشبورد</title>
+<style>
+:root{
+  --ink:#f3e7cf; --ink-dim:#c9b48c; --muted:#9a8563;
+  --bg:#120b06; --bg2:#1c1108; --panel:rgba(43,27,14,.72); --panel2:rgba(61,39,19,.82);
+  --line:rgba(212,175,105,.28); --gold:#d4af69; --gold2:#f0d49a; --brass:#a87f3d;
+  --emerald:#2e6b57; --burgundy:#6e2434; --navy:#27355c;
+  --shadow:0 24px 60px rgba(0,0,0,.55); --radius:18px;
+  --ease:cubic-bezier(.22,1,.36,1);
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{
+  font-family:Vazirmatn,Tahoma,system-ui,sans-serif; color:var(--ink);
+  background:
+    radial-gradient(1100px 520px at 85% -10%, rgba(212,175,105,.20), transparent 60%),
+    radial-gradient(800px 500px at 8% 110%, rgba(110,36,52,.28), transparent 60%),
+    radial-gradient(700px 420px at 55% 40%, rgba(46,107,87,.14), transparent 65%),
+    linear-gradient(160deg,var(--bg2),var(--bg) 55%,#0a0603);
+  overflow-x:hidden;
+}
+body::before{ /* vignette + wood grain feel */
+  content:""; position:fixed; inset:0; pointer-events:none; z-index:0;
+  background:
+    repeating-linear-gradient(90deg, rgba(255,220,160,.018) 0 2px, transparent 2px 90px),
+    radial-gradient(120% 90% at 50% 40%, transparent 55%, rgba(0,0,0,.55));
+}
+#dust{position:fixed; inset:0; z-index:1; pointer-events:none}
+.glow{position:fixed; width:340px; height:340px; border-radius:50%; z-index:0; pointer-events:none;
+  background:radial-gradient(circle, rgba(255,190,90,.28), rgba(255,150,50,.08) 45%, transparent 70%);
+  filter:blur(6px); animation:flicker 4.5s ease-in-out infinite}
+.glow.a{top:-90px; inset-inline-start:6%}
+.glow.b{bottom:-130px; inset-inline-end:4%; animation-delay:1.6s}
+@keyframes flicker{0%,100%{opacity:.75; transform:scale(1)}42%{opacity:1; transform:scale(1.06)}63%{opacity:.6; transform:scale(.97)}}
+
+.app{position:relative; z-index:2; display:grid; grid-template-columns:250px 1fr; min-height:100vh}
+/* ---------- sidebar: the great shelf ---------- */
+.side{padding:26px 18px; border-inline-end:1px solid var(--line);
+  background:linear-gradient(180deg, rgba(24,14,7,.88), rgba(16,9,4,.92)); backdrop-filter:blur(10px);
+  display:flex; flex-direction:column; gap:22px; position:sticky; top:0; height:100vh}
+.brand{display:flex; align-items:center; gap:12px}
+.crest{width:52px; height:58px; flex:0 0 auto; display:grid; place-items:center; font-size:26px;
+  color:#1c1108; background:linear-gradient(160deg,var(--gold2),var(--gold) 55%,var(--brass));
+  clip-path:polygon(50% 0,100% 14%,100% 62%,50% 100%,0 62%,0 14%);
+  box-shadow:var(--shadow); animation:crestFloat 5s ease-in-out infinite}
+@keyframes crestFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+.brand h1{font-size:19px; margin:0; letter-spacing:.2px}
+.brand small{color:var(--muted); font-size:12px}
+nav{display:grid; gap:6px}
+nav button{all:unset; cursor:pointer; display:flex; align-items:center; gap:11px; padding:11px 13px;
+  border-radius:12px; color:var(--ink-dim); font-size:15px; position:relative; overflow:hidden;
+  transition:color .25s, background .25s, transform .25s var(--ease)}
+nav button .ic{font-size:17px; width:22px; text-align:center}
+nav button::after{content:""; position:absolute; inset-inline-start:0; top:20%; height:60%; width:3px;
+  border-radius:3px; background:linear-gradient(var(--gold2),var(--brass)); transform:scaleY(0); transition:transform .3s var(--ease)}
+nav button:hover{color:var(--ink); background:rgba(212,175,105,.10); transform:translateX(-3px)}
+nav button.on{color:var(--gold2); background:linear-gradient(90deg, rgba(212,175,105,.20), rgba(212,175,105,.04))}
+nav button.on::after{transform:scaleY(1)}
+nav .badge{margin-inline-start:auto; font-size:11px; padding:2px 8px; border-radius:99px;
+  background:rgba(212,175,105,.16); color:var(--gold2); border:1px solid var(--line)}
+.shelf{margin-top:auto}
+.shelf .spines{display:flex; align-items:flex-end; gap:3px; height:86px; padding:0 4px}
+.spine{flex:1; border-radius:3px 3px 0 0; position:relative; cursor:pointer;
+  transition:transform .35s var(--ease), filter .35s; transform-origin:bottom}
+.spine:hover{transform:translateY(-12px) rotate(-2deg); filter:brightness(1.35)}
+.spine::before{content:""; position:absolute; inset-inline:3px; top:9px; height:2px; background:rgba(240,212,154,.75)}
+.spine::after{content:""; position:absolute; inset-inline:3px; bottom:12px; height:2px; background:rgba(240,212,154,.55)}
+.shelf .plank{height:10px; border-radius:3px; background:linear-gradient(180deg,#6b4423,#3c2412);
+  box-shadow:0 10px 22px rgba(0,0,0,.6)}
+.shelf p{color:var(--muted); font-size:12px; text-align:center; margin:10px 0 0}
+
+/* ---------- main ---------- */
+main{padding:30px clamp(20px,4vw,52px) 60px; max-width:1240px; width:100%; margin:0 auto}
+.hero{text-align:center; padding:26px 0 8px; animation:rise .8s var(--ease) both}
+@keyframes rise{from{opacity:0; transform:translateY(22px)}to{opacity:1; transform:none}}
+.hero .kicker{color:var(--gold); letter-spacing:2px; font-size:13px}
+.hero h2{font-size:clamp(30px,4.6vw,50px); margin:10px 0 8px; line-height:1.35;
+  background:linear-gradient(180deg,#fff3d6,var(--gold2) 55%,var(--brass));
+  -webkit-background-clip:text; background-clip:text; color:transparent;
+  filter:drop-shadow(0 6px 22px rgba(212,175,105,.25))}
+.hero p{color:var(--ink-dim); margin:0 auto; max-width:640px; line-height:2}
+.searchwrap{margin:28px auto 6px; max-width:760px; position:relative; animation:rise .8s .12s var(--ease) both}
+.search{display:flex; align-items:center; gap:12px; padding:8px 10px 8px 18px; border-radius:99px;
+  background:linear-gradient(180deg, rgba(66,43,20,.9), rgba(38,23,11,.94));
+  border:1px solid var(--line); box-shadow:var(--shadow), inset 0 1px 0 rgba(255,230,180,.14);
+  transition:border-color .3s, box-shadow .3s, transform .3s var(--ease)}
+.search:focus-within{border-color:var(--gold); transform:translateY(-2px);
+  box-shadow:0 30px 70px rgba(0,0,0,.6), 0 0 0 4px rgba(212,175,105,.16), 0 0 44px rgba(255,190,90,.22)}
+.search .mag{font-size:21px; color:var(--gold)}
+.search input{flex:1; background:none; border:0; outline:0; color:var(--ink); font:inherit; font-size:17px}
+.search input::placeholder{color:var(--muted)}
+.kbd{font-size:12px; color:var(--ink-dim); border:1px solid var(--line); border-bottom-width:2px;
+  padding:3px 9px; border-radius:8px; background:rgba(0,0,0,.3); direction:ltr}
+.intent{margin-top:12px; color:var(--muted); font-size:13px; min-height:22px; transition:opacity .3s}
+.intent b{color:var(--gold2); font-weight:600}
+
+.stats{display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:16px; margin:30px 0 8px}
+.stat{padding:20px; border-radius:var(--radius); border:1px solid var(--line);
+  background:linear-gradient(165deg,var(--panel2),var(--panel)); box-shadow:var(--shadow);
+  position:relative; overflow:hidden; animation:rise .7s var(--ease) both}
+.stat::before{content:""; position:absolute; inset:0;
+  background:radial-gradient(240px 120px at var(--mx,80%) -10%, rgba(255,205,120,.20), transparent 65%);
+  opacity:0; transition:opacity .35s}
+.stat:hover::before{opacity:1}
+.stat .num{font-size:34px; font-weight:800; color:var(--gold2); font-family:Georgia,serif; direction:ltr; text-align:right}
+.stat .lbl{color:var(--ink-dim); margin-top:4px; font-size:14px}
+.stat .sub{color:var(--muted); font-size:12px; margin-top:2px}
+
+.sec{display:flex; align-items:center; gap:14px; margin:38px 0 18px}
+.sec h3{margin:0; font-size:21px}
+.sec .rule{flex:1; height:1px; background:linear-gradient(90deg,var(--line),transparent)}
+.sec .orn{color:var(--gold); font-size:15px}
+
+.grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(255px,1fr)); gap:20px; perspective:1200px}
+.book{border-radius:14px 20px 20px 14px; padding:22px 20px 18px; cursor:pointer; position:relative;
+  border:1px solid var(--line); box-shadow:var(--shadow); overflow:hidden;
+  background:linear-gradient(160deg, var(--c1), var(--c2));
+  transition:transform .45s var(--ease), box-shadow .45s; transform-style:preserve-3d;
+  animation:rise .7s var(--ease) both}
+.book::before{content:""; position:absolute; inset-inline-start:0; top:0; bottom:0; width:14px;
+  background:linear-gradient(90deg, rgba(0,0,0,.5), rgba(255,225,170,.16) 55%, rgba(0,0,0,.35))}
+.book::after{content:""; position:absolute; inset:10px 10px 10px 24px; border:1px solid rgba(240,212,154,.35);
+  border-radius:8px; pointer-events:none}
+.book:hover{transform:translateY(-9px) rotateX(4deg) rotateY(-5deg);
+  box-shadow:0 38px 80px rgba(0,0,0,.65), 0 0 40px rgba(255,190,90,.14)}
+.book .type{font-size:12px; color:var(--gold2); letter-spacing:1px}
+.book h4{margin:9px 0 8px; font-size:19px; line-height:1.7; min-height:64px}
+.book p{margin:0; color:rgba(243,231,207,.78); font-size:13.5px; line-height:1.95; min-height:54px}
+.book .why{margin-top:14px; font-size:12px; color:#ffe9bb; background:rgba(0,0,0,.32);
+  border:1px solid rgba(240,212,154,.3); padding:7px 10px; border-radius:10px}
+.tags{display:flex; flex-wrap:wrap; gap:6px; margin-top:13px}
+.tag{font-size:11.5px; padding:3px 10px; border-radius:99px; color:var(--gold2);
+  border:1px solid rgba(240,212,154,.4); background:rgba(0,0,0,.25)}
+.book .path{margin-top:13px; font-size:11.5px; color:rgba(243,231,207,.55); direction:ltr; text-align:left;
+  font-family:Georgia,serif; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.empty{display:none; text-align:center; color:var(--muted); padding:44px 0; font-size:16px}
+
+.drop{margin-top:14px; border:1.6px dashed rgba(212,175,105,.45); border-radius:22px; padding:34px 22px;
+  text-align:center; background:radial-gradient(520px 200px at 50% 0%, rgba(212,175,105,.13), transparent 70%), rgba(30,18,9,.55);
+  transition:border-color .3s, background .3s, transform .3s var(--ease)}
+.drop.over{border-color:var(--gold2); transform:scale(1.012);
+  background:radial-gradient(520px 220px at 50% 0%, rgba(255,205,120,.28), transparent 70%), rgba(44,27,13,.7)}
+.drop .big{font-size:40px; display:block; animation:bob 3.4s ease-in-out infinite}
+@keyframes bob{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-8px) rotate(3deg)}}
+.drop h4{margin:12px 0 6px; font-size:19px}
+.drop p{color:var(--muted); margin:0 0 18px; line-height:2; font-size:14px}
+.btn{all:unset; cursor:pointer; padding:12px 26px; border-radius:99px; font-weight:700; color:#241505;
+  background:linear-gradient(180deg,var(--gold2),var(--gold) 60%,var(--brass));
+  box-shadow:0 14px 34px rgba(212,175,105,.35), inset 0 1px 0 #fff8e2;
+  transition:transform .25s var(--ease), box-shadow .25s}
+.btn:hover{transform:translateY(-3px) scale(1.02); box-shadow:0 20px 44px rgba(212,175,105,.5), inset 0 1px 0 #fff8e2}
+.btn:active{transform:scale(.98)}
+.btn.ghost{background:none; color:var(--gold2); border:1px solid var(--line); box-shadow:none}
+
+.palette{position:fixed; inset:0; z-index:50; display:none; place-items:start center; padding-top:14vh;
+  background:rgba(8,4,2,.66); backdrop-filter:blur(7px)}
+.palette.open{display:grid}
+.pal{width:min(620px,92vw); border-radius:20px; border:1px solid var(--line); overflow:hidden;
+  background:linear-gradient(180deg,#2c1b0d,#1a0f06); box-shadow:0 50px 120px rgba(0,0,0,.8);
+  animation:palIn .35s var(--ease) both}
+@keyframes palIn{from{opacity:0; transform:translateY(-18px) scale(.97)}to{opacity:1; transform:none}}
+.pal input{width:100%; padding:20px 22px; background:none; border:0; outline:0; color:var(--ink);
+  font:inherit; font-size:18px; border-bottom:1px solid var(--line)}
+.pal .row{display:flex; gap:12px; align-items:center; padding:14px 22px; color:var(--ink-dim); cursor:pointer}
+.pal .row:hover{background:rgba(212,175,105,.12); color:var(--ink)}
+.toast{position:fixed; bottom:26px; inset-inline-start:50%; transform:translate(50%,90px); z-index:60;
+  background:linear-gradient(180deg,#3a2511,#241505); color:var(--gold2); border:1px solid var(--line);
+  padding:14px 24px; border-radius:99px; box-shadow:var(--shadow); transition:transform .5s var(--ease); font-size:15px}
+.toast.show{transform:translate(50%,0)}
+.topbar{display:flex; justify-content:flex-start; gap:10px}
+.chip{all:unset; cursor:pointer; padding:8px 16px; border-radius:99px; border:1px solid var(--line);
+  color:var(--ink-dim); background:rgba(30,18,9,.6); font-size:13.5px; transition:.25s}
+.chip:hover{color:var(--gold2); border-color:var(--gold); transform:translateY(-2px)}
+
+body.light{--ink:#33240f; --ink-dim:#5d4726; --muted:#8a7150; --bg:#e9dcc0; --bg2:#f4ead2;
+  --panel:rgba(255,250,236,.8); --panel2:rgba(255,246,224,.92); --line:rgba(140,105,55,.35)}
+body.light .side{background:linear-gradient(180deg, rgba(244,234,210,.92), rgba(233,220,192,.95))}
+body.light nav button.on{color:#7a5514}
+body.light .search{background:linear-gradient(180deg,#fffaf0,#f1e3c4)}
+body.light .hero h2{background:linear-gradient(180deg,#6e4d14,#a87f3d); -webkit-background-clip:text; background-clip:text}
+@media (max-width:900px){.app{grid-template-columns:1fr}.side{position:static; height:auto}.shelf{display:none}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important; transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="dust"></canvas>
+<div class="glow a"></div><div class="glow b"></div>
+
+<div class="app">
+  <aside class="side">
+    <div class="brand">
+      <div class="crest">📚</div>
+      <div><h1>کتابخانه‌ی شخصی</h1><small>تالار اسناد تو</small></div>
+    </div>
+    <nav id="nav">
+      <button class="on"><span class="ic">🏰</span>داشبورد</button>
+      <button><span class="ic">🔮</span>جستجوی هوشمند</button>
+      <button><span class="ic">📜</span>همه‌ی اسناد<span class="badge">۱۲٬۴۸۰</span></button>
+      <button><span class="ic">🗂️</span>دسته‌ها و موضوع‌ها</button>
+      <button><span class="ic">✨</span>پرامپت‌ها و مهارت‌ها</button>
+      <button><span class="ic">📥</span>صندوق ورودی<span class="badge">۲۳</span></button>
+      <button><span class="ic">⭐</span>علاقه‌مندی‌ها</button>
+      <button><span class="ic">🕯️</span>سلامت کتابخانه</button>
+      <button><span class="ic">⚙️</span>تنظیمات</button>
+    </nav>
+    <div class="shelf">
+      <div class="spines" id="spines"></div>
+      <div class="plank"></div>
+      <p>قفسه‌ی امروز — روی کتاب‌ها نگه دار</p>
+    </div>
+  </aside>
+
+  <main>
+    <div class="topbar">
+      <button class="chip" id="themeBtn">☀️ تالار روشن</button>
+      <button class="chip" id="palBtn">فرمان سریع <span class="kbd">Ctrl K</span></button>
+    </div>
+
+    <section class="hero">
+      <div class="kicker">✦ &nbsp;کتابخانه‌ی بزرگ اسناد&nbsp; ✦</div>
+      <h2>دنبال کدام کتاب می‌گردی؟</h2>
+      <p>به زبان خودت بپرس؛ فارسی، انگلیسی یا مخلوط. کتاب درست را با دلیل انتخابش از قفسه بیرون می‌کشم.</p>
+      <div class="searchwrap">
+        <div class="search">
+          <span class="mag">🔍</span>
+          <input id="q" type="text" placeholder="مثلاً: راهنمای نصب داکر کجاست؟ یا docker networking">
+          <span class="kbd">Ctrl K</span>
+        </div>
+        <div class="intent" id="intent">قصد جستجو: <b>پیدا کردن سند</b> — با تایپ کردن زنده تشخیص داده می‌شود</div>
+      </div>
+    </section>
+
+    <section class="stats" id="stats">
+      <div class="stat"><div class="num" data-n="12480">0</div><div class="lbl">سند در کتابخانه</div><div class="sub">در ۴ پوشه‌ی ثبت‌شده</div></div>
+      <div class="stat"><div class="num" data-n="12357">0</div><div class="lbl">ایندکس‌شده</div><div class="sub">جستجو در کمتر از ۳۰۰ میلی‌ثانیه</div></div>
+      <div class="stat"><div class="num" data-n="23">0</div><div class="lbl">در صندوق ورودی</div><div class="sub">منتظر طبقه‌بندی تو</div></div>
+      <div class="stat"><div class="num" data-n="7">0</div><div class="lbl">کاندید تکراری</div><div class="sub">فقط گزارش؛ هیچ حذف خودکاری نیست</div></div>
+    </section>
+
+    <div class="sec"><span class="orn">✦</span><h3>از قفسه‌ی اخیرها</h3><div class="rule"></div></div>
+    <section class="grid" id="grid"></section>
+    <div class="empty" id="empty">در این قفسه کتابی با این نام نیست؛ عبارت دیگری امتحان کن 🕯️</div>
+
+    <div class="sec"><span class="orn">✦</span><h3>افزودن به کتابخانه</h3><div class="rule"></div></div>
+    <section class="drop" id="drop">
+      <span class="big">📖</span>
+      <h4>فایل‌های مارک‌داون را اینجا رها کن</h4>
+      <p>با چک تکراری و بدون بازنویسی ساکت، امن به پوشه‌ی مدیریت‌شده‌ی کتابخانه کپی و همان لحظه ایندکس می‌شوند.</p>
+      <button class="btn" id="uploadBtn">انتخاب فایل</button>
+      <button class="btn ghost" id="folderBtn">ثبت پوشه‌ی موجود</button>
+    </section>
+  </main>
+</div>
+
+<div class="palette" id="palette">
+  <div class="pal">
+    <input id="palInput" type="text" placeholder="فرمان یا نام سند را بنویس…">
+    <div class="row">🔮 جستجوی هوشمند در همه‌ی اسناد</div>
+    <div class="row">📥 بررسی صندوق ورودی (۲۳ سند)</div>
+    <div class="row">📖 بارگذاری فایل مارک‌داون</div>
+    <div class="row">🕯️ گزارش سلامت کتابخانه</div>
+    <div class="row">🔁 بازسازی ایندکس</div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const books=[
+ {t:"راهنمای نصب و شبکه‌بندی داکر",d:"از نصب روی ویندوز تا شبکه‌ی بین کانتینرها، با مثال واقعی و عیب‌یابی خطاهای رایج.",type:"راهنمای فنی",tags:["docker","شبکه","ویندوز"],why:"دلیل تطابق: عنوان و هدینگ «شبکه‌بندی»",path:"D:/Docs/docker/install-guide.md",c1:"#274b3f",c2:"#12271f"},
+ {t:"چک‌لیست امنیت وردپرس",d:"سخت‌سازی ورود، پشتیبان‌گیری، به‌روزرسانی امن و پایش تغییر فایل‌ها در یک فهرست عملی.",type:"چک‌لیست",tags:["wordpress","امنیت"],why:"دلیل تطابق: تگ امنیت + متن کامل",path:"D:/Docs/wp/security-checklist.md",c1:"#5c2434",c2:"#2c1019"},
+ {t:"پرامپت ساخت لوگو با هوش مصنوعی",d:"قالب پرامپت آزموده‌شده برای لوگوی مینیمال، با متغیر سبک و رنگ و نمونه‌ی خروجی.",type:"پرامپت",tags:["prompt","طراحی","لوگو"],why:"دلیل تطابق: نوع سند «پرامپت»",path:"D:/Prompts/logo-generation.md",c1:"#2c3560",c2:"#141a33"},
+ {t:"معماری API با FastAPI",d:"لایه‌بندی، اعتبارسنجی، خطای ساخت‌یافته و تست؛ الگوی ثابت پروژه‌های محلی.",type:"استاندارد",tags:["fastapi","api","python"],why:"دلیل تطابق: ابزار FastAPI",path:"D:/Docs/api/fastapi-architecture.md",c1:"#5a3d16",c2:"#2e1e09"},
+ {t:"یادداشت‌های سئوی فارسی",d:"نرمال‌سازی نیم‌فاصله و ارقام، ساختار هدینگ و لینک‌سازی داخلی برای محتوای فارسی.",type:"یادداشت پژوهشی",tags:["seo","فارسی"],why:"دلیل تطابق: متن و تگ فارسی",path:"D:/Notes/seo-persian.md",c1:"#3d2c56",c2:"#1d1430"},
+ {t:"پلی‌بوک انتشار افزونه",d:"از بررسی کیفیت تا انتشار و پشتیبانی؛ قدم‌به‌قدم با معیار پذیرش هر مرحله.",type:"پلی‌بوک",tags:["wordpress","انتشار"],why:"دلیل تطابق: مسیر و عنوان",path:"D:/Playbooks/plugin-release.md",c1:"#274b57",c2:"#10242b"},
+];
+const grid=document.getElementById('grid');
+function render(list){
+  grid.innerHTML=list.map((b,i)=>`
+   <article class="book" style="--c1:${b.c1};--c2:${b.c2};animation-delay:${i*70}ms" data-title="${b.t}">
+     <div class="type">✦ ${b.type}</div><h4>${b.t}</h4><p>${b.d}</p>
+     <div class="why">${b.why}</div>
+     <div class="tags">${b.tags.map(t=>`<span class="tag">${t}</span>`).join('')}</div>
+     <div class="path">${b.path}</div>
+   </article>`).join('');
+  document.getElementById('empty').style.display=list.length?'none':'block';
+  grid.querySelectorAll('.book').forEach(el=>el.onclick=()=>toast(`«${el.dataset.title}» از قفسه بیرون آمد 📖`));
+}
+render(books);
+
+/* live search + intent */
+const q=document.getElementById('q'), intent=document.getElementById('intent');
+const norm=s=>s.toLowerCase().replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/‌/g,' ').trim();
+q.addEventListener('input',()=>{
+  const v=norm(q.value);
+  const list=v?books.filter(b=>norm(b.t+' '+b.d+' '+b.tags.join(' ')+' '+b.type).includes(v)):books;
+  render(list);
+  let kind='پیدا کردن سند';
+  if(/چطور|چگونه|how/.test(v))kind='توضیح موضوع';
+  else if(/مقایسه|compare/.test(v))kind='مقایسه‌ی اسناد';
+  else if(/همه|فهرست|show all/.test(v))kind='فیلتر اسناد';
+  else if(/پرامپت|prompt/.test(v))kind='پیدا کردن پرامپت';
+  intent.innerHTML=v?`قصد جستجو: <b>${kind}</b> — ${list.length} کتاب پیدا شد`:'قصد جستجو: <b>پیدا کردن سند</b> — با تایپ کردن زنده تشخیص داده می‌شود';
+});
+
+/* animated counters */
+document.querySelectorAll('.num').forEach(el=>{
+  const target=+el.dataset.n, t0=performance.now();
+  (function tick(t){const p=Math.min(1,(t-t0)/1400), e=1-Math.pow(1-p,3);
+    el.textContent=Math.round(target*e).toLocaleString('fa-IR');
+    if(p<1)requestAnimationFrame(tick)})(t0);
+});
+/* stat spotlight follows cursor */
+document.querySelectorAll('.stat').forEach(el=>el.addEventListener('pointermove',e=>{
+  const r=el.getBoundingClientRect();
+  el.style.setProperty('--mx',((e.clientX-r.left)/r.width*100)+'%');
+}));
+
+/* bookshelf spines */
+const palette=['#6e2434','#2e6b57','#27355c','#7a5514','#4a2c5a','#274b57','#8a3b2e','#3d4a1f'];
+document.getElementById('spines').innerHTML=Array.from({length:26},(_,i)=>
+ `<div class="spine" title="قفسه‌ی ${i+1}" style="height:${58+((i*37)%30)}px;background:linear-gradient(180deg,${palette[i%8]},#170d05)"></div>`).join('');
+
+/* nav */
+document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('#nav button').forEach(x=>x.classList.remove('on'));
+  b.classList.add('on'); toast(`بخش «${b.textContent.trim()}» باز شد`);
+});
+
+/* theme */
+const themeBtn=document.getElementById('themeBtn');
+themeBtn.onclick=()=>{const light=document.body.classList.toggle('light');
+  themeBtn.textContent=light?'🌙 تالار شب':'☀️ تالار روشن';};
+
+/* command palette */
+const paletteEl=document.getElementById('palette');
+const openPal=()=>{paletteEl.classList.add('open');document.getElementById('palInput').focus()};
+document.getElementById('palBtn').onclick=openPal;
+paletteEl.onclick=e=>{if(e.target===paletteEl)paletteEl.classList.remove('open')};
+addEventListener('keydown',e=>{
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();openPal()}
+  if(e.key==='Escape')paletteEl.classList.remove('open');
+});
+
+/* drop zone */
+const drop=document.getElementById('drop');
+['dragover','dragenter'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('over')}));
+['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove('over')}));
+drop.addEventListener('drop',e=>toast(`${e.dataTransfer.files.length} فایل دریافت شد؛ چک تکراری و ایندکس شروع شد ✨`));
+document.getElementById('uploadBtn').onclick=()=>toast('انتخاب‌گر فایل ویندوز باز می‌شود 📖');
+document.getElementById('folderBtn').onclick=()=>toast('انتخاب‌گر پوشه‌ی ویندوز باز می‌شود 🗂️');
+
+let toastTimer;
+function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),2600)}
+
+/* floating candle-dust */
+const cv=document.getElementById('dust'),ctx=cv.getContext('2d');let W,H,parts=[];
+function resize(){W=cv.width=innerWidth;H=cv.height=innerHeight}
+resize();addEventListener('resize',resize);
+parts=Array.from({length:70},()=>({x:Math.random()*innerWidth,y:Math.random()*innerHeight,
+  r:.6+Math.random()*1.9,s:.12+Math.random()*.4,ph:Math.random()*6.28}));
+(function draw(t){
+  ctx.clearRect(0,0,W,H);
+  for(const p of parts){
+    p.y-=p.s; p.x+=Math.sin(t/1600+p.ph)*.18;
+    if(p.y<-6){p.y=H+6;p.x=Math.random()*W}
+    const a=.25+.55*Math.abs(Math.sin(t/900+p.ph));
+    ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,6.29);
+    ctx.fillStyle=`rgba(255,214,140,${a})`;ctx.shadowColor='rgba(255,190,90,.9)';ctx.shadowBlur=8;ctx.fill();
+  }
+  requestAnimationFrame(draw);
+})(0);
+</script>
+</body>
+</html>

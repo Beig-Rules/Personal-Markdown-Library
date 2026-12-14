@@ -1,0 +1,141 @@
+name: Windows build
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+# contents: write is required only for the Release step below
+# (launch-gate step 7: exe + installer + SHA256SUMS in Releases).
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Build frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+          npm test
+      - name: Backend tests
+        run: |
+          python -m pip install -r requirements.txt pytest==8.3.4 httpx==0.28.1
+          python -m pytest backend/tests -q
+      - name: Build one-folder exe
+        shell: pwsh
+        run: .\build-windows.ps1
+      - name: Smoke test exe
+        shell: pwsh
+        run: |
+          $env:PML_DATA_DIR = "$env:RUNNER_TEMP\pml-data"
+          $env:PML_NO_BROWSER = "1"
+          $env:PML_NO_TRAY = "1"
+          $p = Start-Process -FilePath "dist\PersonalMarkdownLibrary\PersonalMarkdownLibrary.exe" -PassThru
+          $ok = $false
+          $health = $null
+          foreach ($i in 1..30) {
+            Start-Sleep -Seconds 1
+            try {
+              $health = Invoke-RestMethod "http://127.0.0.1:8766/api/v1/health"
+              if ($health.status -eq "ok") { $ok = $true; break }
+            } catch {}
+          }
+          Write-Host "health ok: $ok version: $($health.version)"
+          if (-not $ok) { Stop-Process -Id $p.Id -Force; throw "exe smoke test failed" }
+          # Dashboard HTML must be served (frontend bundle + token injection).
+          $html = (Invoke-WebRequest "http://127.0.0.1:8766/").Content
+          if ($html -notmatch "__PML_TOKEN__") {
+            Stop-Process -Id $p.Id -Force; throw "dashboard HTML missing token injection"
+          }
+          Stop-Process -Id $p.Id -Force
+      - name: Package one-folder zip
+        shell: pwsh
+        run: |
+          # Zip BEFORE the one-file build: PyInstaller cleans
+          # dist\PersonalMarkdownLibrary when producing the same-named
+          # single-file exe, so packaging afterwards loses the folder.
+          Compress-Archive -Path dist\PersonalMarkdownLibrary -DestinationPath PersonalMarkdownLibrary-windows-folder.zip -Force
+      - name: Build installer (Inno Setup)
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          .\build-windows.ps1 -Installer
+      - name: Build single-file exe
+        shell: pwsh
+        run: .\build-windows.ps1 -OneFile
+      - name: Smoke test single-file exe
+        shell: pwsh
+        run: |
+          $env:PML_DATA_DIR = "$env:RUNNER_TEMP\pml-data-onefile"
+          $env:PML_NO_BROWSER = "1"
+          $env:PML_NO_TRAY = "1"
+          $p = Start-Process -FilePath "dist\PersonalMarkdownLibrary.exe" -PassThru
+          $ok = $false
+          foreach ($i in 1..45) {
+            Start-Sleep -Seconds 1
+            try {
+              $health = Invoke-RestMethod "http://127.0.0.1:8766/api/v1/health"
+              if ($health.status -eq "ok") { $ok = $true; break }
+            } catch {}
+          }
+          Write-Host "single-file health ok: $ok version: $($health.version)"
+          if (-not $ok) { Stop-Process -Id $p.Id -Force; throw "single-file exe smoke test failed" }
+          $html = (Invoke-WebRequest "http://127.0.0.1:8766/").Content
+          if ($html -notmatch "__PML_TOKEN__") {
+            Stop-Process -Id $p.Id -Force; throw "single-file dashboard HTML missing token injection"
+          }
+          Stop-Process -Id $p.Id -Force
+      - name: Package artifacts + SHA-256
+        shell: pwsh
+        run: |
+          Copy-Item dist\PersonalMarkdownLibrary.exe PersonalMarkdownLibrary.exe
+          Copy-Item dist\installer\*.exe .
+          $files = Get-ChildItem PersonalMarkdownLibrary-windows-folder.zip, PersonalMarkdownLibrary.exe, PersonalMarkdownLibrary-Setup-*.exe
+          if ($files.Count -lt 3) { throw "expected 3 artifacts, found $($files.Count)" }
+          $lines = foreach ($f in $files) {
+            $hash = (Get-FileHash $f.FullName -Algorithm SHA256).Hash.ToLower()
+            "$hash  $($f.Name)"
+          }
+          $lines | Out-File -Encoding ascii SHA256SUMS.txt
+          Get-Content SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PersonalMarkdownLibrary-windows
+          path: |
+            PersonalMarkdownLibrary-windows-folder.zip
+            PersonalMarkdownLibrary.exe
+            PersonalMarkdownLibrary-Setup-*.exe
+            SHA256SUMS.txt
+          if-no-files-found: error
+      - name: Create GitHub Release with exe + installer + SHA256SUMS
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if ($env:GITHUB_REF -like "refs/tags/*") {
+            $tag = $env:GITHUB_REF -replace "refs/tags/", ""
+          } else {
+            $tag = "v1.0.1"
+          }
+          $assets = @("PersonalMarkdownLibrary.exe", "PersonalMarkdownLibrary-windows-folder.zip", "SHA256SUMS.txt") +
+            (Get-ChildItem PersonalMarkdownLibrary-Setup-*.exe).Name
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag @assets --clobber
+          } else {
+            gh release create $tag @assets --target $env:GITHUB_SHA `
+              --title "Personal Markdown Library $tag" `
+              --notes "Windows zero-dependency build: single-file PersonalMarkdownLibrary.exe (double-click, dashboard opens in browser), installer, one-folder zip, SHA256SUMS.txt. Local-first; no Python/Node/internet needed."
+          }
+          if ($LASTEXITCODE -ne 0) { throw "release step failed" }
+          gh release view $tag --json tagName,url,assets

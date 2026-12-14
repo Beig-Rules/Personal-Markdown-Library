@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "personal-markdown-library"
+version = "1.0.1"
+description = "Local-first Markdown library: discovery, safe editing/management, deep classification, backup/restore, Persian/English search"
+requires-python = ">=3.11"
+dependencies = [
+  "fastapi==0.168.0",
+  "uvicorn==0.56.0",
+  "watchdog==7.1.1",
+  "PyYAML==6.0.4",
+  "python-multipart==0.0.34",
+]
+
+[project.optional-dependencies]
+dev = ["pytest==8.3.4", "httpx==0.28.1"]
+build = ["pyinstaller==6.11.1"]
+tray = ["pystray==0.19.5", "Pillow==11.0.0"]
+
+[tool.setuptools]
+packages = ["backend", "backend.app"]
+
+[tool.pytest.ini_options]
+testpaths = ["backend/tests"]

@@ -1,0 +1,5 @@
+fastapi==0.168.0
+uvicorn==0.56.0
+watchdog==7.1.1
+PyYAML==6.0.4
+python-multipart==0.0.34

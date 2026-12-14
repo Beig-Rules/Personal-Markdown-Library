@@ -1,0 +1,163 @@
+# Changelog
+
+## 1.0.1 — §11 final audit fixes (pre-upload)
+
+- Security: fenced-code language whitelist (was stored XSS via attribute
+  injection in preview); CSP `script-src` nonce instead of
+  `'unsafe-inline'`; `/api/v1/session` dev-only (`PML_DEV=1`); scripted
+  SVG assets served with sandbox CSP; symlinked managed/archive/trash
+  folders cannot escape the library root; create-document title can no
+  longer inject YAML frontmatter; bounded render/parser regexes and
+  YAML alias-bomb caps (crafted documents could hang scan/preview).
+- Data integrity: watcher restarts correctly after backup restore;
+  backup to a one-off custom destination verifies and lists correctly;
+  backups inside a library no longer copy themselves or get indexed;
+  move/archive/trash/restore never overwrite silently (exclusive move);
+  archive/trash state guards; recreated file at an archived path keeps
+  the archive; swapped filenames no longer crash scan; restore
+  overwrite keeps a recovery copy; huge files are hashed by streaming
+  and editing is capped at 10MB with a clear error.
+- Build: PyInstaller entry is now root `launcher_entry.py` (the old
+  package-relative entry would crash the frozen exe);
+  `build-windows.ps1` fails on native-command errors; workflow zips the
+  one-folder build before the one-file build, smoke-tests dashboard
+  HTML, and runs with least-privilege permissions; user guides and
+  `THIRD_PARTY_NOTICES.md` are bundled.
+- Dependencies upgraded and pinned (FastAPI 0.168, Uvicorn 0.56,
+  watchdog 7.1.1, PyYAML 6.0.4, python-multipart 0.0.34; Vite 6.4.6,
+  Vitest 2.1.9, TypeScript 5.9.3, CodeMirror/Vazirmatn patch updates).
+- Accessibility/UX: visible keyboard focus, keyboard-operable book
+  cards and command palette (Escape closes), aria labels/live regions,
+  local/wikilinks in document view now resolve and open, stale-token
+  recovery after backend restart, light-theme contrast raised.
+- Audit report: `AUDIT-REPORT.md` (findings, fixes, test counts,
+  measured health/speed). GitHub upload + Windows exe build remain
+  launch-gate steps 6–8 (DECISIONS.md §11), pending repo
+  visibility/licence confirmation.
+
+## 1.0.0 — backup, installer & release
+
+- Backup system: manual + scheduled local backups (configurable
+  interval/retention/destination in Settings; retention pruning applies
+  to scheduled backups only, never manual), timestamped snapshots with
+  manifest.json (SHA-256 per file, library-roots inventory), app state
+  via SQLite online backup + JSON exports, optional full-document copy
+  with size estimate before starting, hash verification on creation and
+  on demand, backup list/delete with confirmation.
+- Restore with preview (roots, counts, identical/conflict/missing
+  documents), automatic safety snapshot before app-state restore,
+  document conflict policies (skip / restore-as-copy / explicit
+  overwrite), post-restore hash verification and reindex, audit log.
+- First-run welcome wizard in theme (fa/en): language/theme, first
+  folder or file import, managed-folder choice, backup schedule
+  opt-in; skippable and resumable from Settings.
+- Installer & packaging: Inno Setup script (per-user, no admin, Start
+  Menu + optional desktop shortcut/autostart, uninstall keeps app data
+  unless explicitly removed), build-windows.ps1 -Installer, GitHub
+  Actions workflow builds one-folder + single-file + installer,
+  smoke-tests the exe /health, uploads artifacts with SHA256SUMS.
+  Original magical-library icon assets (scripts/make_icon.py) wired
+  into the PyInstaller spec and installer.
+- Tray icon via guarded optional pystray/Pillow (graceful absence),
+  autostart toggle via Windows HKCU Run key (clean no-op elsewhere),
+  single-instance verified.
+- Local-only diagnostics: structured error log (DB + app-data/logs),
+  diagnostics panel (version, DB integrity, index consistency, recent
+  errors), scrubbed diagnostics zip export. No telemetry.
+- User documentation: docs/USER-GUIDE.fa.md + docs/USER-GUIDE.en.md.
+- Schema v4 (error_log); version 1.0.0 everywhere.
+- Tests: 69 pytest backend tests (59 prior + 10 v1.0), 6 Vitest
+  frontend tests, typecheck + production build.
+- Still pending (final launch gate, DECISIONS.md §11): Windows
+  exe/installer not yet built or run on real Windows (Linux dev env),
+  tray/autostart untested on real Windows, GitHub upload after the
+  final audit.
+
+## 0.3.0 — deep classification & intent
+
+- Taxonomy manager: user-customizable domain/type/purpose/intent/task/
+  tools/platforms/status, seeded from the master spec, usage counts,
+  add/rename (propagates to DB classifications, never files)/merge/
+  delete with reassignment guard for in-use terms. Settings UI, fa/en.
+- New document dimensions purpose, intents[], tasks[], platforms[]
+  (DB-first, source-tracked, parsed from frontmatter, included in
+  frontmatter write-back diff flow), full classification forms in inbox
+  and document page, search/document filters per dimension, browse
+  shelves by category/topic/task/type/tool/intent/purpose/platform.
+- Rule-based automatic classification suggestions (local, no external
+  AI, not ML): type/domain/purpose/tools/tasks/platforms/intents from
+  title, path, headings, body, tags and code fences, each with
+  confidence and fa/en reason; accept/reject in inbox, never applied
+  silently, rejected suggestions suppressed per document.
+- Intent detection v2 (fa/en): find, explain, filter, compare,
+  find-prompt, related, create, fix, summarize, learn, implement, with
+  detected type/tool/task/domain entities, manual override, and
+  retrieval shaping (prompt boost, extracted filters, compare groups,
+  related expansion). Intent, override and entities recorded in history.
+- Related-document graph with explained reasons (direct links, shared
+  tags/tasks/tools/intents/platforms, same domain/type) on the document
+  page and via "everything related to X" search.
+- Extensible fa/en synonym dictionary (seeded, user-editable in
+  settings), applied symmetrically in search with synonym match reason.
+- Schema v3 (taxonomy_terms, synonyms, suggestion_feedback,
+  search_history intent_override/entities); index rebuild preserves
+  user classification, taxonomy, synonyms and suggestion feedback.
+- Tests: 59 pytest backend tests (47 prior + 12 v0.3), 4 Vitest
+  frontend tests, typecheck + production build.
+- Still pending: Windows exe not yet built (Linux dev env), tray icon,
+  GitHub upload at the final launch gate (DECISIONS.md §11).
+
+## 0.2.0 — safe management & editing
+
+- Create documents from the dashboard (registered root + relative folder +
+  filename, blank/frontmatter templates), never overwriting, atomic write,
+  immediate indexing, opens in the editor.
+- CodeMirror 6 editor (offline-bundled, lazy chunk) in the magical-library
+  theme: live sanitized preview (remote images still blocked), dirty state,
+  Ctrl+S, unsaved-changes guard, fa RTL + en, night/parchment.
+- Safe save: hash-based external-change conflict with unified diff and
+  reload / explicit overwrite / save-as-copy choices; atomic temp+fsync+
+  replace writes; UTF-8/UTF-8-BOM/UTF-16 and CRLF/LF preservation; bounded
+  recovery copies in app-data; transactional reindex after save.
+- Frontmatter write-back of DB classification as an explicit action with
+  diff preview, preserving unknown fields and body bytes.
+- Rename/move with link-impact preview and optional approved rewriting of
+  incoming/outgoing links; registry identity preserved; no overwrite;
+  destination restricted to registered roots.
+- Archive (`_archive/`) and recoverable trash (`.pml-trash/` + manifest)
+  with conflict-safe restore; permanent delete only from trash with
+  explicit confirmation. Version history list/diff/restore.
+- Audit log of all file operations (DB + health page + API).
+- Schema v2 (audit_log, trash_items, recovery_copies, archived_from);
+  index rebuild preserves archived/trashed registry identity.
+- Tests: 47 pytest backend tests (30 v0.1 + 17 v0.2), 3 Vitest frontend
+  tests, typecheck + production build.
+- Still pending: Windows exe not yet built (Linux dev env), tray icon,
+  GitHub upload at the final launch gate (DECISIONS.md §11).
+
+## 0.1.0 — discovery slice
+
+- Local FastAPI backend + React/TypeScript/Vite frontend served same-origin,
+  magical night-library theme, Persian RTL default + English, parchment theme.
+- Register multiple library roots (manual path + native folder picker),
+  recursive scan of `.md`/`.markdown`/`.mdx` with default exclusions,
+  document registry (UUID, SHA-256), tolerant YAML frontmatter parsing.
+- Section/heading index, internal link parsing with broken-link report,
+  move/rename detection by frontmatter id + hash, ambiguous moves surfaced.
+- Persian/Arabic/English normalization (symmetric index/query), FTS5 +
+  trigram partial matching, weighted explainable ranking with match reasons,
+  filters, suggestions, search history, rule-based intent detection.
+- Inbox with DB-first classification (type/domain/tags/tools/status,
+  source-tracked; no frontmatter write-back).
+- Dashboard upload/import (drag-drop) into a managed folder with duplicate
+  hash checks and no silent overwrite.
+- Watchdog watcher with debounce queue, startup scan, periodic
+  reconciliation, incremental indexing, full index rebuild, health report,
+  favorites and recents.
+- Local security: exact Host/Origin checks, per-run token header, CSP,
+  traversal/symlink protection, remote images blocked, sanitized preview.
+- Windows zero-dependency packaging pipeline: PyInstaller spec,
+  `build-windows.ps1`/`.bat`, GitHub Actions windows workflow with exe
+  smoke test. Exe itself not yet built (Linux dev environment).
+- Tests: 30 pytest backend tests, 2 Vitest frontend tests, synthetic
+  2,000-document benchmark script.
