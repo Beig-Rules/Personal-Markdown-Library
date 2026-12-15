@@ -1,145 +1,218 @@
-// Inject panel (v1.0.3): send this document into a browser tab the
-// user chooses, via the companion extension. The dashboard itself
-// cannot touch other tabs (browser security), so the panel mints a
-// short-lived code for the extension and offers copy/download
-// fallbacks that need no extension.
-import { useEffect, useState } from 'react';
+// Inject panel (v1.0.7 redesign): two clean states, nothing else.
+//  - Extension not installed: one small card, one sentence, three
+//    short steps with buttons. Installs on the user's SAME Chrome.
+//  - Extension active: ONE row — tab dropdown + Inject button.
+// The extension bridge (bridge.js ↔ background.js) hides the inject
+// code and every intermediate step. Copy/download live in a small
+// «راه‌های دیگر» menu only.
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, post, downloadFile, Doc } from './api';
 import { friendlyError } from './errors';
 import { Icon } from './icons';
+import { Dropdown } from './dropdown';
 
 type Lang = 'fa' | 'en';
 
 const STR = {
   fa: {
     title: 'اینجکت به تب مرورگر',
-    guide: 'سند را مستقیم داخل تبی که خودت انتخاب می‌کنی بگذار: فیلد آپلود فایل یا باکس چت هوش مصنوعی. داشبورد به‌تنهایی به تب‌های دیگر دسترسی ندارد، پس یک افزونه‌ی همراه کوچک لازم است (یک بار نصب می‌شود). سند هرگز خودکار ارسال نمی‌شود؛ خودت بررسی و ارسال می‌کنی.',
-    steps: [
-      'دکمه‌ی «باز کردن پنجره‌ی کروم کتابخانه» را بزن؛ یک پنجره‌ی کروم جدا با افزونه‌ی آماده باز می‌شود و داشبورد کتابخانه داخلش است. تب‌های هوش مصنوعی و چت را در همان پنجره باز کن (بار اول شاید لازم باشد آنجا وارد حسابت شوی).',
-      'اینجا «ساخت کد اینجکت» را بزن و کد را کپی کن؛ ۱۰ دقیقه اعتبار دارد و فقط به همین سند دسترسی می‌دهد.',
-      'روی آیکون افزونه در نوار ابزار کلیک کن، کد را بچسبان و «گرفتن سند» را بزن.',
-      'تب مقصد را انتخاب کن؛ سند به فیلد آپلود پیوست یا در باکس چت گذاشته می‌شود.',
-    ],
-    makeCode: 'ساخت کد اینجکت', codeReady: 'کد اینجکت (۱۰ دقیقه معتبر):',
-    copyCode: 'کپی کد', copied: 'کپی شد ✨',
-    downloadExt: 'دانلود زیپ افزونه',
-    fallback: 'بدون افزونه:',
-    copyMd: 'کپی متن مارک‌داون', copyPrompt: 'کپی به‌صورت پرامپت آماده',
-    downloadMd: 'دانلود فایل MD',
-    activate: 'باز کردن پنجره‌ی کروم کتابخانه',
-    retry: 'تلاش دوباره',
-    activateFail: 'پنجره‌ی کروم کتابخانه باز نشد. دوباره تلاش کن؛ اگر باز هم نشد، کروم را نصب یا به‌روز کن.',
-    extActive: 'افزونه در این مرورگر فعال است ✨',
-    extInactive: 'افزونه هنوز در این مرورگر فعال نیست.',
-    extWhy: 'چرا پنجره‌ی جدا؟ کروم اجازه نمی‌دهد برنامه‌ای افزونه را داخل پروفایل اصلی‌ات نصب کند و وقتی کروم اصلی باز است، دستور بارگذاری افزونه را نادیده می‌گیرد. برای همین برنامه یک پنجره‌ی کروم جدا با پروفایل خودش باز می‌کند که افزونه همیشه داخلش فعال است؛ کروم اصلی‌ات دست نمی‌خورد. میانبر دسکتاپ هم همین پنجره را باز می‌کند.',
-    activated: 'پنجره‌ی کروم کتابخانه با افزونه‌ی فعال باز شد ✨ تب هوش مصنوعی را همان‌جا باز کن.',
-    chromeNotFound: 'کروم روی این سیستم پیدا نشد؛ افزونه را دستی با Load unpacked نصب کن (پوشه‌ی browser-extension داخل بسته).',
-    manualTitle: 'راه دستی نصب افزونه:',
-    manualSteps: 'فایل PersonalMarkdownLibrary-Extension را از داخل بسته استخراج کن، بعد در کروم به chrome://extensions برو، Developer mode را روشن کن، Load unpacked را بزن و پوشه‌ی استخراج‌شده را انتخاب کن. یا مسیر پوشه‌ی آماده‌ی افزونه را با دکمه‌ی زیر کپی کن و همان را انتخاب کن.',
+    installLine: 'برای اینجکت، افزونه‌ی کتابخانه را یک بار روی همین کروم نصب کن.',
+    step1: 'افزونه را دانلود و استخراج کن.',
+    downloadExt: 'دانلود افزونه',
+    step2: 'در صفحه‌ی افزونه‌ها Developer mode را روشن کن و Load unpacked را بزن.',
     openExtPage: 'باز کردن صفحه‌ی افزونه‌های کروم',
-    copyPath: 'کپی مسیر پوشه‌ی افزونه',
-    pathCopied: 'مسیر پوشه‌ی افزونه کپی شد ✨',
+    step3: 'پوشه‌ی استخراج‌شده‌ی افزونه را انتخاب کن.',
+    copyPath: 'کپی مسیر پوشه',
+    pathCopied: 'مسیر پوشه کپی شد ✨',
+    checking: 'در حال بررسی افزونه…',
+    pickTab: 'تب مقصد را انتخاب کن',
+    noTabs: 'تب بازی پیدا نشد؛ یک تب چت یا آپلود باز کن و تازه‌سازی کن.',
+    refreshTabs: 'تازه‌سازی تب‌ها',
+    inject: 'اینجکت',
+    injecting: 'در حال اینجکت…',
+    okFile: 'فایل به فیلد آپلود آن تب پیوست شد ✨ خودت بررسی و ارسال کن.',
+    okChat: 'متن سند در باکس چت آن تب گذاشته شد ✨ خودت بررسی و ارسال کن.',
+    permissionPending: 'در تب تازه‌ای که باز شد «اجازه و اینجکت» را بزن؛ فقط بار اول برای هر سایت لازم است.',
+    noTarget: 'در آن تب فیلد آپلود یا باکس چتی پیدا نشد؛ تب دیگری را انتخاب کن.',
+    tabGone: 'آن تب دیگر باز نیست؛ تب دیگری را انتخاب کن.',
+    injectFail: 'اینجکت انجام نشد؛ دوباره تلاش کن.',
+    extActive: 'افزونه فعال است ✨',
+    otherWays: 'راه‌های دیگر',
+    copyMd: 'کپی متن مارک‌داون',
+    copyPrompt: 'کپی به‌صورت پرامپت آماده',
+    downloadMd: 'دانلود فایل MD',
+    copied: 'کپی شد ✨',
+    separateWindow: 'باز کردن پنجره‌ی کروم جدا با افزونه',
+    separateDone: 'پنجره‌ی کروم جدا با افزونه‌ی فعال باز شد ✨',
+    separateFail: 'پنجره‌ی جدا باز نشد؛ کروم را نصب یا به‌روز کن.',
   },
   en: {
     title: 'Inject into browser tab',
-    guide: 'Place this document directly into a tab you choose: a file-upload field or an AI chat box. The dashboard alone cannot access other tabs, so a small companion extension is needed (installed once). The document is never auto-sent; you review and send it yourself.',
-    steps: [
-      'Press “Open the library Chrome window”; a separate Chrome window opens with the extension ready and the library dashboard inside it. Open your AI/chat tabs in that same window (the first time you may need to sign in there).',
-      'Press “Create inject code” here and copy the code; it is valid for 10 minutes and grants access to this document only.',
-      'Click the extension icon in the toolbar, paste the code and press “Fetch document”.',
-      'Pick the target tab; the document is attached to its upload field or placed in its chat box.',
-    ],
-    makeCode: 'Create inject code', codeReady: 'Inject code (valid 10 minutes):',
-    copyCode: 'Copy code', copied: 'Copied ✨',
-    downloadExt: 'Download extension zip',
-    fallback: 'Without the extension:',
-    copyMd: 'Copy Markdown text', copyPrompt: 'Copy as ready prompt',
-    downloadMd: 'Download .md file',
-    activate: 'Open the library Chrome window',
-    retry: 'Try again',
-    activateFail: 'The library Chrome window did not open. Try again; if it still fails, install or update Chrome.',
-    extActive: 'Extension is active in this browser ✨',
-    extInactive: 'Extension is not active in this browser yet.',
-    extWhy: 'Why a separate window? Chrome does not allow an app to install an extension into your main profile, and while your main Chrome is open it ignores the load-extension command. So the app opens a separate Chrome window with its own profile where the extension is always active; your main Chrome is untouched. The desktop shortcut opens this same window.',
-    activated: 'The library Chrome window opened with the extension active ✨ Open your AI tab there.',
-    chromeNotFound: 'Chrome was not found on this computer; install the extension manually with Load unpacked (browser-extension folder in the bundle).',
-    manualTitle: 'Manual extension install:',
-    manualSteps: 'Extract the PersonalMarkdownLibrary-Extension file from the bundle, then in Chrome go to chrome://extensions, turn on Developer mode, press Load unpacked and select the extracted folder. Or copy the prepared extension folder path with the button below and select that.',
+    installLine: 'To inject, install the library extension once on this Chrome.',
+    step1: 'Download and extract the extension.',
+    downloadExt: 'Download extension',
+    step2: 'On the extensions page, turn on Developer mode and press Load unpacked.',
     openExtPage: 'Open Chrome extensions page',
-    copyPath: 'Copy extension folder path',
-    pathCopied: 'Extension folder path copied ✨',
+    step3: 'Select the extracted extension folder.',
+    copyPath: 'Copy folder path',
+    pathCopied: 'Folder path copied ✨',
+    checking: 'Checking the extension…',
+    pickTab: 'Pick the target tab',
+    noTabs: 'No open tab found; open a chat or upload tab and refresh.',
+    refreshTabs: 'Refresh tabs',
+    inject: 'Inject',
+    injecting: 'Injecting…',
+    okFile: 'File attached to that tab’s upload field ✨ Review and send it yourself.',
+    okChat: 'Document text placed in that tab’s chat box ✨ Review and send it yourself.',
+    permissionPending: 'Press “Allow & inject” in the new tab that opened; needed only the first time per site.',
+    noTarget: 'No upload field or chat box in that tab; pick another tab.',
+    tabGone: 'That tab is no longer open; pick another tab.',
+    injectFail: 'Injection failed; try again.',
+    extActive: 'Extension is active ✨',
+    otherWays: 'Other ways',
+    copyMd: 'Copy Markdown text',
+    copyPrompt: 'Copy as ready prompt',
+    downloadMd: 'Download .md file',
+    copied: 'Copied ✨',
+    separateWindow: 'Open a separate Chrome window with the extension',
+    separateDone: 'Separate Chrome window opened with the extension active ✨',
+    separateFail: 'The separate window did not open; install or update Chrome.',
   },
 } as const;
 
 export const injectStrings = (lang: Lang) => STR[lang];
 
-export function ExtensionActivate({ lang, say, setError }: {
+interface BridgeTab { id: number; title: string; host: string; favIconUrl?: string }
+
+/** postMessage bridge to the extension content script on this origin. */
+function bridge(type: string, payload?: any, timeoutMs = 2500): Promise<any> {
+  return new Promise((resolve) => {
+    const id = `pml-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const timer = setTimeout(() => {
+      window.removeEventListener('message', onMsg);
+      resolve({ ok: false, reason: 'no-extension' });
+    }, timeoutMs);
+    const onMsg = (e: MessageEvent) => {
+      if (e.source !== window || e.data?.source !== 'pml-extension'
+          || e.data?.id !== id) return;
+      clearTimeout(timer);
+      window.removeEventListener('message', onMsg);
+      resolve(e.data.result ?? { ok: false, reason: 'no-extension' });
+    };
+    window.addEventListener('message', onMsg);
+    window.postMessage({ source: 'pml-dashboard', id, type, payload },
+      window.location.origin);
+  });
+}
+
+/** Live extension state: ping now, then keep pinging while mounted
+ * so installing the extension flips the panel without a reload. */
+function useExtension() {
+  const [active, setActive] = useState<boolean | null>(null);
+  useEffect(() => {
+    let alive = true;
+    const check = async () => {
+      const dom = !!(document.documentElement.dataset as any).pmlExtension;
+      const r = await bridge('ping', undefined, 900);
+      if (alive) setActive(!!(r?.ok || dom));
+    };
+    check();
+    const iv = setInterval(check, 3000);
+    return () => { alive = false; clearInterval(iv); };
+  }, []);
+  return active;
+}
+
+function InstallCard({ lang, say, setError }: {
   lang: Lang; say: (m: string) => void; setError: (m: string) => void;
 }) {
   const t = STR[lang];
-  const [status, setStatus] = useState<any>(null);
-  const [failed, setFailed] = useState('');
-  const [attempted, setAttempted] = useState(false);
-  const [settled, setSettled] = useState(false);
-  const domActive = typeof document !== 'undefined'
-    && !!(document.documentElement.dataset as any).pmlExtension;
-  const refresh = () => {
-    api('/api/v1/extension/status').then(setStatus).catch(() => setStatus(null));
-  };
-  useEffect(refresh, []);
-  const active = domActive || status?.active;
-  const activate = async () => {
-    setFailed('');
-    setAttempted(true);
-    setSettled(false);
-    try {
-      await post('/api/v1/extension/activate');
-      say(t.activated);
-      // Poll briefly: the library window's announce flips status live.
-      [1500, 3500, 6000].forEach((ms) => setTimeout(refresh, ms));
-      setTimeout(() => setSettled(true), 7000);
-    } catch (e: any) {
-      const msg = String(e?.message ?? e);
-      const shown = msg.includes('chrome not found')
-        ? t.chromeNotFound : t.activateFail;
-      setFailed(shown);
-      setError(shown);
-    }
+  const [extPath, setExtPath] = useState('');
+  useEffect(() => {
+    api('/api/v1/extension/status')
+      .then((s) => setExtPath(s?.extension_path ?? ''))
+      .catch(() => setExtPath(''));
+  }, []);
+  const steps = [
+    {
+      text: t.step1,
+      btn: t.downloadExt,
+      act: async () => {
+        try {
+          await downloadFile('/api/v1/extension.zip',
+            'PersonalMarkdownLibrary-Extension.zip');
+        } catch (e: any) { setError(friendlyError(e, lang)); }
+      },
+    },
+    {
+      text: t.step2,
+      btn: t.openExtPage,
+      act: async () => {
+        try { await post('/api/v1/extension/open-extensions-page'); }
+        catch (e: any) { setError(friendlyError(e, lang)); }
+      },
+    },
+    {
+      text: t.step3,
+      btn: t.copyPath,
+      act: async () => {
+        if (!extPath) return;
+        try {
+          await navigator.clipboard.writeText(extPath);
+          say(t.pathCopied);
+        } catch { setError(extPath); }
+      },
+    },
+  ];
+  return (
+    <div className="inject-install">
+      <p className="inject-line">{t.installLine}</p>
+      {steps.map((s, i) => (
+        <div className="inject-step" key={i}>
+          <span className="inject-num">{(i + 1).toLocaleString(lang === 'fa' ? 'fa-IR' : 'en-US')}</span>
+          <span className="inject-step-text">{s.text}</span>
+          <button className="btn ghost inject-step-btn" onClick={s.act}>
+            {s.btn}</button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function OtherWays({ doc, markdown, lang, say, setError }: {
+  doc: Doc; markdown: string; lang: Lang;
+  say: (m: string) => void; setError: (m: string) => void;
+}) {
+  const t = STR[lang];
+  const [open, setOpen] = useState(false);
+  const copy = async (text: string) => {
+    try { await navigator.clipboard.writeText(text); say(t.copied); }
+    catch { setError(t.copyMd); }
   };
   return (
-    <div>
-      <div className="classify-actions" style={{ marginTop: 8 }}>
-        <button className="btn" onClick={activate}>
-          <Icon name="spark" size={16} />{failed ? t.retry : t.activate}</button>
-        <span className={active ? 'ok' : 'sub'}
-          style={active ? { margin: 0, padding: '8px 14px' } : undefined}>
-          {active ? t.extActive : t.extInactive}</span>
-      </div>
-      {failed && <p className="panel-sub" role="alert"
-        style={{ marginTop: 10, color: 'var(--danger, #e07a6a)' }}>{failed}</p>}
-      <p className="panel-sub" style={{ marginTop: 10 }}>{t.extWhy}</p>
-      {(failed || (attempted && settled && !active)) && (
-        <div style={{ marginTop: 6 }}>
-          <div className="fl">{t.manualTitle}</div>
-          <p className="panel-sub">{t.manualSteps}</p>
-          <div className="classify-actions" style={{ marginTop: 4 }}>
-            <button className="chip" onClick={async () => {
-              try {
-                await post('/api/v1/extension/open-extensions-page');
-              } catch (e: any) { setError(t.activateFail); }
-            }}>{t.openExtPage}</button>
-            <button className="chip" disabled={!status?.extension_path}
-              onClick={async () => {
-                try {
-                  await navigator.clipboard.writeText(status.extension_path);
-                  say(t.pathCopied);
-                } catch { setError(status?.extension_path ?? ''); }
-              }}>{t.copyPath}</button>
-            <button className="chip" onClick={async () => {
-              try { await downloadFile('/api/v1/extension.zip', 'PersonalMarkdownLibrary-Extension.zip'); }
-              catch (e: any) { setError(friendlyError(e, lang)); }
-            }}>{t.downloadExt}</button>
-          </div>
+    <div className="inject-other">
+      <button className="inject-other-btn" aria-expanded={open}
+        onClick={() => setOpen(!open)}>{t.otherWays} ▾</button>
+      {open && (
+        <div className="inject-other-menu">
+          <button className="chip" onClick={() => copy(markdown)}>
+            {t.copyMd}</button>
+          <button className="chip"
+            onClick={() => copy(`# ${doc.title}\n\n${markdown}`)}>
+            {t.copyPrompt}</button>
+          <button className="chip" onClick={() => {
+            const url = URL.createObjectURL(
+              new Blob([markdown], { type: 'text/markdown' }));
+            const a = document.createElement('a');
+            a.href = url; a.download = doc.filename; a.click();
+            URL.revokeObjectURL(url);
+          }}>{t.downloadMd}</button>
+          <button className="chip" onClick={async () => {
+            try {
+              await post('/api/v1/extension/activate');
+              say(t.separateDone);
+            } catch { setError(t.separateFail); }
+          }}>{t.separateWindow}</button>
         </div>
       )}
     </div>
@@ -151,52 +224,96 @@ export function InjectPanel({ doc, markdown, lang, say, setError }: {
   say: (m: string) => void; setError: (m: string) => void;
 }) {
   const t = STR[lang];
-  const [code, setCode] = useState('');
-  const copy = async (text: string) => {
-    try { await navigator.clipboard.writeText(text); say(t.copied); }
-    catch { setError(t.copyMd); }
+  const active = useExtension();
+  const [tabs, setTabs] = useState<BridgeTab[]>([]);
+  const [tabId, setTabId] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState('');
+  const loadedFor = useRef(false);
+
+  const loadTabs = useCallback(async () => {
+    const r = await bridge('list-tabs');
+    if (r?.ok && Array.isArray(r.tabs)) {
+      setTabs(r.tabs);
+      setTabId((cur) =>
+        r.tabs.some((x: BridgeTab) => String(x.id) === cur)
+          ? cur : String(r.tabs[0]?.id ?? ''));
+    }
+  }, []);
+
+  useEffect(() => {
+    if (active && !loadedFor.current) {
+      loadedFor.current = true;
+      loadTabs();
+    }
+    if (!active) loadedFor.current = false;
+  }, [active, loadTabs]);
+
+  const inject = async () => {
+    if (!tabId || busy) return;
+    setBusy(true);
+    setStatus(t.injecting);
+    const r = await bridge('inject', {
+      tabId: Number(tabId), title: doc.title,
+      filename: doc.filename, markdown,
+    }, 15000);
+    setBusy(false);
+    if (r?.ok) {
+      const msg = r.kind === 'file' ? t.okFile : t.okChat;
+      setStatus(msg);
+      say(msg);
+    } else if (r?.reason === 'permission-pending') {
+      setStatus(t.permissionPending);
+    } else if (r?.reason === 'no-target') {
+      setStatus(t.noTarget);
+    } else if (r?.reason === 'tab-gone') {
+      setStatus(t.tabGone);
+      loadTabs();
+    } else {
+      setStatus(t.injectFail);
+    }
   };
+
   return (
-    <div className="panel">
+    <div className="panel inject-panel">
       <h3><Icon name="spark" size={18} />{t.title}</h3>
-      <p className="panel-sub">{t.guide}</p>
-      <ol className="inject-steps">
-        {t.steps.map((s, i) => <li key={i}>{s}</li>)}
-      </ol>
-      <ExtensionActivate lang={lang} say={say} setError={setError} />
-      <div className="classify-actions">
-        <button className="btn" onClick={async () => {
-          try {
-            const r = await post(`/api/v1/documents/${doc.id}/inject-token`);
-            setCode(r.code);
-          } catch (e: any) { setError(friendlyError(e, lang)); }
-        }}>{t.makeCode}</button>
-        <button className="btn ghost" onClick={async () => {
-          try { await downloadFile('/api/v1/extension.zip', 'PersonalMarkdownLibrary-Extension.zip'); }
-          catch (e: any) { setError(friendlyError(e, lang)); }
-        }}>{t.downloadExt}</button>
-      </div>
-      {code && (
-        <div className="new-term-row" style={{ marginTop: 14 }}>
-          <label className="fl" style={{ margin: 0 }}>{t.codeReady}</label>
-          <input type="text" readOnly dir="ltr" value={code}
-            onFocus={(e) => e.target.select()} aria-label={t.codeReady} />
-          <button className="btn ghost" onClick={() => copy(code)}>{t.copyCode}</button>
-        </div>
+      {active === null && <p className="inject-line">{t.checking}</p>}
+      {active === false && (
+        <InstallCard lang={lang} say={say} setError={setError} />)}
+      {active === true && (
+        <>
+          <div className="inject-row">
+            <Dropdown value={tabId} ariaLabel={t.pickTab}
+              placeholder={t.pickTab}
+              options={tabs.map((x) => ({
+                value: String(x.id),
+                label: x.host ? `${x.title} — ${x.host}` : x.title,
+              }))}
+              onChange={setTabId} />
+            <button className="btn inject-go" disabled={!tabId || busy}
+              onClick={inject}>
+              <Icon name="spark" size={16} />{t.inject}</button>
+            <button className="chip inject-refresh" title={t.refreshTabs}
+              aria-label={t.refreshTabs} onClick={loadTabs}>
+              <Icon name="refresh" size={15} /></button>
+          </div>
+          {tabs.length === 0 && <p className="inject-line">{t.noTabs}</p>}
+          {status && <p className="inject-status" role="status">{status}</p>}
+        </>
       )}
-      <div className="form-sep">{t.fallback}</div>
-      <div className="classify-actions" style={{ marginTop: 8 }}>
-        <button className="chip" onClick={() => copy(markdown)}>{t.copyMd}</button>
-        <button className="chip"
-          onClick={() => copy(`# ${doc.title}\n\n${markdown}`)}>{t.copyPrompt}</button>
-        <button className="chip" onClick={() => {
-          const url = URL.createObjectURL(
-            new Blob([markdown], { type: 'text/markdown' }));
-          const a = document.createElement('a');
-          a.href = url; a.download = doc.filename; a.click();
-          URL.revokeObjectURL(url);
-        }}>{t.downloadMd}</button>
-      </div>
+      <OtherWays doc={doc} markdown={markdown} lang={lang}
+        say={say} setError={setError} />
     </div>
   );
+}
+
+/** Settings section: same two states, compact. */
+export function ExtensionActivate({ lang, say, setError }: {
+  lang: Lang; say: (m: string) => void; setError: (m: string) => void;
+}) {
+  const t = STR[lang];
+  const active = useExtension();
+  if (active === null) return <p className="inject-line">{t.checking}</p>;
+  if (active) return <p className="inject-line ok">{t.extActive}</p>;
+  return <InstallCard lang={lang} say={say} setError={setError} />;
 }
