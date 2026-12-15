@@ -118,20 +118,14 @@ def readme_start(version: str, exe_hash: str) -> str:
 8. این بسته کامل است: exe آماده، نصب‌کننده
    (PersonalMarkdownLibrary-Setup-{version}.exe) و پوشه‌ی source با
    سورس کامل، راهنمای کاربر و گزارش آدیت.
-9. اینجکت سند به تب مرورگر — دو راه:
-   راه خودکار (اصلی): در داشبورد سند را باز کنید، «اینجکت به تب
-   مرورگر» و دکمه‌ی «باز کردن پنجره‌ی کروم کتابخانه» را بزنید. یک
-   پنجره‌ی کروم جدا با پروفایل خودش و افزونه‌ی فعال باز می‌شود
-   (کروم اصلی‌تان دست نمی‌خورد و لازم نیست بسته شود). تب‌های هوش
-   مصنوعی و چت را در همان پنجره باز کنید؛ بار اول شاید لازم باشد
-   آنجا وارد حسابتان شوید. بعد «ساخت کد اینجکت» را بزنید، کد را در
-   افزونه بچسبانید و تب مقصد را انتخاب کنید. سند هرگز خودکار
-   ارسال نمی‌شود.
-   راه دستی (جایگزین): فایل
-   PersonalMarkdownLibrary-Extension-v{version}.zip داخل همین بسته
-   را اول استخراج کنید، بعد در کروم به chrome://extensions بروید،
-   Developer mode را روشن کنید، Load unpacked را بزنید و پوشه‌ی
-   استخراج‌شده‌ی افزونه را انتخاب کنید.
+9. اینجکت سند به تب مرورگر:
+   سند را باز کنید و «اینجکت به تب مرورگر» را بزنید. بار اول، پنل
+   سه قدم کوتاه با دکمه نشان می‌دهد تا افزونه را یک بار روی همین
+   کروم نصب کنید (دانلود افزونه، باز کردن صفحه‌ی افزونه‌ها و
+   Developer mode و Load unpacked، انتخاب پوشه). بعد از نصب، پنل
+   فقط یک دراپ‌داون انتخاب تب و دکمه‌ی «اینجکت» است؛ تب مقصد را
+   انتخاب کنید و بزنید تا سند به فیلد آپلود یا باکس چت همان تب
+   برود. سند هرگز خودکار ارسال نمی‌شود.
 
 English:
 1. Double-click PersonalMarkdownLibrary.exe. No install, Python,
@@ -181,20 +175,15 @@ Updating to a new version:
 8. This is the complete bundle: ready exe, installer
    (PersonalMarkdownLibrary-Setup-{version}.exe), and source/ with
    the full source, user guides and audit report.
-9. Inject a document into a browser tab — two routes:
-   Automatic (primary): open a document in the dashboard, press
-   "Inject into browser tab" and "Open the library Chrome window".
-   A separate Chrome window with its own profile and the extension
-   active opens (your main Chrome is untouched and need not close).
-   Open your AI/chat tabs in that window; the first time you may
-   need to sign in there. Then press "Create inject code", paste
-   the code into the extension and pick the target tab. The
-   document is never auto-sent.
-   Manual (fallback): first extract
-   PersonalMarkdownLibrary-Extension-v{version}.zip from this
-   bundle, then in Chrome go to chrome://extensions, turn on
-   Developer mode, press Load unpacked and select the extracted
-   extension folder.
+9. Inject a document into a browser tab:
+   Open a document and press "Inject into browser tab". The first
+   time, the panel shows three short steps with buttons to install
+   the extension once on this same Chrome (download extension, open
+   the extensions page with Developer mode and Load unpacked, select
+   the folder). After that the panel is just a tab dropdown and an
+   Inject button; pick the target tab and press it to place the
+   document into its upload field or chat box. The document is
+   never auto-sent.
 """
 
 
