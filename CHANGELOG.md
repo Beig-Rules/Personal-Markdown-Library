@@ -1,5 +1,36 @@
 # Changelog
 
+## 1.0.7 — Inject panel redesign: two clean states + typography polish
+
+User feedback: the Inject panel was a cluttered wall of text with
+terrible UX. Rebuilt to the approved plan:
+
+- **Not installed**: one small card, one sentence, three short steps
+  with buttons (download extension → open extensions page, Developer
+  mode + Load unpacked → select folder, copy-path helper). Installs
+  on the user's SAME Chrome; the dashboard detects activation live
+  and flips state without a reload. No separate window/profile in
+  the primary flow.
+- **Active**: ONE row — tab dropdown listing this Chrome's open tabs
+  + Inject button. New extension bridge (bridge.js content script on
+  127.0.0.1 ↔ background.js service worker): dashboard requests the
+  tab list, user picks a tab, document payload goes through the
+  bridge and is injected into that tab's file-upload field or AI
+  chat box. Inject code and all intermediate steps are hidden;
+  never auto-sends. First inject per site opens a one-button
+  «اجازه و اینجکت» permission page (Chrome prompts need an extension
+  page click). Copy/prompt/download + separate-window fallback live
+  only in a small «راه‌های دیگر» menu; popup code flow remains as
+  extension-internal fallback.
+- `open-extensions-page` now opens chrome://extensions in the
+  user's own Chrome (no dedicated profile flags).
+- **Typography/polish**: Vazirmatn 400/500/700/800/900 bundled and
+  applied consistently (headings 900/800, buttons 800, body 400,
+  no letter-spacing on Persian script, tabular numbers); Vazirmatn
+  woff2 now ships inside the extension so popup/permission pages
+  render it too. Button/card hover, focus and shadow polish;
+  magical-library theme and AA contrast kept.
+
 ## 1.0.6 — audit-medium fixes: token on every API route, crafted-ID paths
 
 The full backend audit report (86 routes enumerated) landed after
