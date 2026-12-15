@@ -178,3 +178,18 @@ def create_desktop_shortcut(data_dir: Path, url: str | None = None) -> Path | No
     except OSError:
         return None
     return shortcut
+
+
+def open_in_chrome(url: str) -> dict:
+    """Open a URL in the user's OWN Chrome (main profile).
+
+    v1.0.7: the primary install route is Load-unpacked on the same
+    Chrome the dashboard is in, so chrome://extensions must open
+    there — launching chrome.exe with the URL opens a new tab in the
+    running window. No profile flags, no extension loading."""
+    chrome = find_chrome()
+    if chrome is None:
+        raise FileNotFoundError("chrome not found")
+    subprocess.Popen([str(chrome), url],
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return {"chrome": str(chrome), "url": url, "mode": "same-chrome"}
