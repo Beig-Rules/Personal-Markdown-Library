@@ -755,7 +755,7 @@ def create_app(data_dir: Path | None = None, port: int | None = None,
             "active": bool(seen["at"]) and _time.time() - seen["at"] < 3600,
             "active_version": seen["version"] or None,
             "profile": str(ext_mod.profile_dir(data_dir)),
-            "mode": "dedicated-profile",
+            "mode": "same-chrome",
         }
 
     @app.post("/api/v1/extension/announce")
@@ -785,11 +785,10 @@ def create_app(data_dir: Path | None = None, port: int | None = None,
 
     @app.post("/api/v1/extension/open-extensions-page")
     def extension_open_page():
-        """Manual-install helper: open chrome://extensions in the
-        library Chrome window (dedicated profile) for Load unpacked."""
+        """Install helper (v1.0.7): open chrome://extensions in the
+        user's OWN Chrome for one-time Load unpacked there."""
         try:
-            return ext_mod.launch_chrome_with_extension(
-                data_dir, "chrome://extensions")
+            return ext_mod.open_in_chrome("chrome://extensions")
         except FileNotFoundError as e:
             raise HTTPException(404, str(e))
 
