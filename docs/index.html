@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Personal Markdown Library — کتابخانهٔ شخصی مارک‌داون</title>
+<meta name="description" content="Local-first Markdown library: explainable Persian/English search, inbox classification, library health reports, browser extension. Offline, no account, free Windows exe.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --navy:#0b1026; --navy2:#121a3a; --navy3:#1a2450;
+    --gold:#d4af5f; --gold2:#f0d48a; --parchment:#f3e9d2; --parchment-dim:#cbbfa3;
+    --ink:#e9e2cf; --muted:#a9a58f; --card:rgba(26,36,80,.55); --line:rgba(212,175,95,.35);
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; color:var(--ink);
+    font-family:"Vazirmatn","Segoe UI",Tahoma,system-ui,sans-serif;
+    background:
+      radial-gradient(1100px 520px at 50% -120px, rgba(212,175,95,.16), transparent 60%),
+      radial-gradient(800px 500px at 90% 30%, rgba(64,84,180,.25), transparent 60%),
+      linear-gradient(180deg,var(--navy) 0%,var(--navy2) 55%,var(--navy) 100%);
+    min-height:100vh; line-height:1.75;
+  }
+  .stars{position:fixed; inset:0; pointer-events:none; opacity:.5;
+    background-image:
+      radial-gradient(1.5px 1.5px at 12% 22%, #fff8 50%, transparent 51%),
+      radial-gradient(1px 1px at 32% 8%, #fff6 50%, transparent 51%),
+      radial-gradient(1.5px 1.5px at 58% 16%, #ffe9b088 50%, transparent 51%),
+      radial-gradient(1px 1px at 74% 30%, #fff6 50%, transparent 51%),
+      radial-gradient(1.5px 1.5px at 88% 12%, #fff8 50%, transparent 51%),
+      radial-gradient(1px 1px at 45% 38%, #fff5 50%, transparent 51%),
+      radial-gradient(1px 1px at 6% 55%, #fff5 50%, transparent 51%),
+      radial-gradient(1.5px 1.5px at 95% 60%, #ffe9b066 50%, transparent 51%);
+  }
+  .wrap{max-width:1060px; margin-inline:auto; padding:0 20px 70px; position:relative}
+  header{text-align:center; padding:64px 0 10px}
+  .moon{font-size:44px; filter:drop-shadow(0 0 18px rgba(240,212,138,.55))}
+  h1{font-size:clamp(32px,5.4vw,54px); margin:.25em 0 .1em; font-weight:900; color:var(--parchment);
+     text-shadow:0 2px 24px rgba(212,175,95,.35)}
+  h1 .fa{display:block; font-size:.62em; color:var(--gold2); margin-top:.15em}
+  .tagline{max-width:720px; margin:14px auto 0; color:var(--parchment-dim); font-size:clamp(15px,2.2vw,18px)}
+  .tagline .fa{display:block; margin-top:6px}
+  .cta{display:flex; flex-wrap:wrap; gap:14px; justify-content:center; margin:32px 0 8px}
+  .btn{display:inline-flex; align-items:center; gap:9px; padding:13px 26px; border-radius:999px;
+       font-weight:700; font-size:16px; text-decoration:none; transition:transform .15s, box-shadow .15s}
+  .btn:hover{transform:translateY(-2px)}
+  .btn-gold{background:linear-gradient(180deg,var(--gold2),var(--gold)); color:#241a05;
+            box-shadow:0 8px 28px rgba(212,175,95,.35)}
+  .btn-ghost{border:1.5px solid var(--line); color:var(--parchment); background:rgba(18,26,58,.5)}
+  .btn-ghost:hover{border-color:var(--gold)}
+  .free-note{text-align:center; color:var(--muted); font-size:14px; margin-top:6px}
+  .shot{margin:44px auto 0; max-width:940px; padding:10px; border-radius:18px;
+        background:linear-gradient(160deg,rgba(240,212,138,.5),rgba(212,175,95,.12) 40%,rgba(212,175,95,.4));
+        box-shadow:0 30px 80px rgba(0,0,0,.55), 0 0 60px rgba(212,175,95,.12)}
+  .shot img{display:block; width:100%; height:auto; border-radius:12px}
+  .shot figcaption{text-align:center; color:var(--muted); font-size:13.5px; padding:10px 6px 2px}
+  h2{text-align:center; font-size:clamp(24px,3.6vw,34px); color:var(--parchment); margin:72px 0 6px; font-weight:900}
+  h2 .fa{color:var(--gold2); font-size:.8em}
+  .sub{text-align:center; color:var(--muted); margin:0 auto 34px; max-width:640px}
+  .grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(290px,1fr)); gap:18px}
+  .card{background:var(--card); border:1px solid var(--line); border-radius:16px; padding:24px 22px;
+        backdrop-filter:blur(4px); transition:transform .15s, border-color .15s}
+  .card:hover{transform:translateY(-3px); border-color:var(--gold)}
+  .card .icon{font-size:30px; line-height:1}
+  .card h3{margin:12px 0 2px; font-size:19px; color:var(--parchment)}
+  .card h3 .fa{color:var(--gold2); font-size:.85em; font-weight:700}
+  .card p{margin:8px 0 0; color:var(--parchment-dim); font-size:15px}
+  .card p.fa{color:var(--muted); font-size:14.5px}
+  .install{max-width:760px; margin:0 auto; background:rgba(243,233,210,.06);
+           border:1px dashed var(--line); border-radius:16px; padding:26px 28px}
+  .install ol{margin:10px 0 0; padding-inline-start:22px}
+  .install li{margin:6px 0; color:var(--parchment-dim)}
+  .install code{background:rgba(212,175,95,.15); color:var(--gold2); padding:1px 8px; border-radius:6px;
+                font-family:ui-monospace,Consolas,monospace; font-size:.92em}
+  .install .fa{color:var(--muted); font-size:14.5px; margin-top:14px}
+  footer{margin-top:84px; text-align:center; border-top:1px solid var(--line); padding-top:38px}
+  footer .follow{font-size:19px; color:var(--parchment); font-weight:700; margin:0 0 18px}
+  footer .follow .fa{display:block; color:var(--gold2); font-size:.88em; margin-top:4px}
+  footer .copy{color:var(--muted); font-size:14px; margin-top:26px}
+  footer .copy a{color:var(--gold2); text-decoration:none}
+  [dir="rtl"]{text-align:right}
+  .center-rtl{text-align:center}
+</style>
+</head>
+<body>
+<div class="stars" aria-hidden="true"></div>
+<div class="wrap">
+
+  <header>
+    <div class="moon" aria-hidden="true">🌙</div>
+    <h1>Personal Markdown Library
+      <span class="fa" dir="rtl" lang="fa">کتابخانهٔ شخصی مارک‌داون</span>
+    </h1>
+    <p class="tagline">
+      Your notes, on your own machine — explainable Persian &amp; English search, an inbox that
+      sorts itself, and a library that reports its own health. Offline, no account, no cloud.
+      <span class="fa" dir="rtl" lang="fa">یادداشت‌های شما، روی دستگاه خودتان — جست‌وجوی فارسی و انگلیسیِ قابل‌توضیح، صندوق ورودیِ خودکار و کتابخانه‌ای که سلامت خودش را گزارش می‌دهد. آفلاین، بدون حساب کاربری، بدون ابر.</span>
+    </p>
+    <div class="cta">
+      <a class="btn btn-gold" href="https://github.com/Beig-Rules/Personal-Markdown-Library/releases/latest">⬇ Download for Windows · دانلود</a>
+      <a class="btn btn-ghost" href="https://github.com/Beig-Rules/Personal-Markdown-Library">⭐ Star on GitHub</a>
+      <a class="btn btn-ghost" href="https://github.com/Beig-Rules">👤 Follow @Beig-Rules</a>
+    </div>
+    <p class="free-note">Free &amp; open source (MIT) · رایگان و متن‌باز — single exe, nothing to install first</p>
+  </header>
+
+  <figure class="shot">
+    <img src="screenshot-dashboard.png" alt="Personal Markdown Library dashboard — magical night-library theme with search, inbox and library health">
+    <figcaption>The magical-library dashboard · داشبورد کتابخانهٔ جادویی</figcaption>
+  </figure>
+
+  <h2>Why you'll love it <span class="fa" dir="rtl" lang="fa">· چرا عاشقش می‌شوید</span></h2>
+  <p class="sub">Built for people who write in Persian and English and want their files to stay theirs.</p>
+
+  <div class="grid">
+    <div class="card">
+      <div class="icon">🔍</div>
+      <h3>Explainable fa/en search <span class="fa" dir="rtl" lang="fa">· جست‌وجوی قابل‌توضیح</span></h3>
+      <p>Full-text search that understands Persian and English — and tells you <em>why</em> each note matched, not just that it did.</p>
+      <p class="fa" dir="rtl" lang="fa">جست‌وجوی تمام‌متن فارسی و انگلیسی که دلیل هر نتیجه را هم نشان می‌دهد.</p>
+    </div>
+    <div class="card">
+      <div class="icon">📥</div>
+      <h3>Inbox classification <span class="fa" dir="rtl" lang="fa">· دسته‌بندی صندوق ورودی</span></h3>
+      <p>Drop new notes into the inbox; the library suggests where each one belongs, with the reasoning shown before you accept.</p>
+      <p class="fa" dir="rtl" lang="fa">یادداشت‌های تازه را بیندازید داخل صندوق؛ کتابخانه جای هرکدام را با دلیل پیشنهاد می‌دهد.</p>
+    </div>
+    <div class="card">
+      <div class="icon">🩺</div>
+      <h3>Library health <span class="fa" dir="rtl" lang="fa">· سلامت کتابخانه</span></h3>
+      <p>Broken links, orphan notes, duplicates and stale pages — a health report keeps a growing library tidy.</p>
+      <p class="fa" dir="rtl" lang="fa">لینک‌های خراب، یادداشت‌های یتیم و تکراری‌ها — گزارش سلامت، کتابخانه را مرتب نگه می‌دارد.</p>
+    </div>
+    <div class="card">
+      <div class="icon">✍️</div>
+      <h3>Safe editing <span class="fa" dir="rtl" lang="fa">· ویرایش امن</span></h3>
+      <p>Plain Markdown files stay the source of truth. Edit inside the app or in any editor — nothing is locked in a database.</p>
+      <p class="fa" dir="rtl" lang="fa">فایل‌های مارک‌داون ساده، مرجع اصلی‌اند؛ داخل برنامه یا هر ویرایشگری ویرایش کنید.</p>
+    </div>
+    <div class="card">
+      <div class="icon">🧩</div>
+      <h3>Browser extension <span class="fa" dir="rtl" lang="fa">· افزونهٔ مرورگر</span></h3>
+      <p>Clip pages and selections from Chrome straight into your library, classified and searchable in seconds.</p>
+      <p class="fa" dir="rtl" lang="fa">صفحه‌ها و متن‌های انتخابی را از کروم مستقیم به کتابخانه‌تان بفرستید.</p>
+    </div>
+    <div class="card">
+      <div class="icon">🔒</div>
+      <h3>Offline, no account <span class="fa" dir="rtl" lang="fa">· آفلاین، بدون حساب</span></h3>
+      <p>Local-first by design: no sign-up, no tracking, no server. Your library works on a plane, forever.</p>
+      <p class="fa" dir="rtl" lang="fa">کاملاً محلی: بدون ثبت‌نام، بدون ردیابی، بدون سرور — همیشه و همه‌جا کار می‌کند.</p>
+    </div>
+  </div>
+
+  <h2>Install in a minute <span class="fa" dir="rtl" lang="fa">· نصب در یک دقیقه</span></h2>
+  <p class="sub">One download, double-click, done.</p>
+  <div class="install">
+    <ol>
+      <li>Download the latest release: <a href="https://github.com/Beig-Rules/Personal-Markdown-Library/releases/latest" style="color:var(--gold2)">github.com/Beig-Rules/Personal-Markdown-Library/releases/latest</a></li>
+      <li>Run <code>PersonalMarkdownLibrary.exe</code> (or the <code>Setup</code> installer if you prefer).</li>
+      <li>The exe is unsigned, so Windows SmartScreen may warn you — click <strong>More info → Run anyway</strong>. Checksums (<code>SHA256SUMS.txt</code>) are in every release if you want to verify the download.</li>
+      <li>Point it at a folder of Markdown files — or start with an empty library. That's it.</li>
+    </ol>
+    <p class="fa center-rtl" dir="rtl" lang="fa">فایل اجرایی امضای دیجیتال ندارد؛ اگر ویندوز هشدار SmartScreen نشان داد، روی «More info» و بعد «Run anyway» کلیک کنید.</p>
+    <div class="cta" style="margin-bottom:0">
+      <a class="btn btn-gold" href="https://github.com/Beig-Rules/Personal-Markdown-Library/releases/latest">⬇ Get the latest release</a>
+    </div>
+  </div>
+
+  <footer>
+    <p class="follow">Enjoying it? Follow for more Persian/RTL &amp; local-first tools
+      <span class="fa" dir="rtl" lang="fa">اگر خوشتان آمد، برای ابزارهای فارسی و آفلاین بیشتر دنبالم کنید</span>
+    </p>
+    <div class="cta" style="margin-top:0">
+      <a class="btn btn-gold" href="https://github.com/Beig-Rules">👤 Follow @Beig-Rules on GitHub</a>
+      <a class="btn btn-ghost" href="https://github.com/Beig-Rules/Personal-Markdown-Library">⭐ Star this project</a>
+    </div>
+    <p class="copy">© 2026 <a href="https://github.com/Beig-Rules">Beig-Rules</a> · Personal Markdown Library · MIT License</p>
+  </footer>
+
+</div>
+</body>
+</html>
