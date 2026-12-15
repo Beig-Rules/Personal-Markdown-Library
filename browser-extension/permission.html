@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>Personal Markdown Library — Inject</title>
+<style>
+  @font-face{font-family:Vazirmatn;font-weight:400;font-display:swap;src:url(fonts/vazirmatn-arabic-400-normal.woff2) format('woff2')}
+  @font-face{font-family:Vazirmatn;font-weight:500;font-display:swap;src:url(fonts/vazirmatn-arabic-500-normal.woff2) format('woff2')}
+  @font-face{font-family:Vazirmatn;font-weight:700;font-display:swap;src:url(fonts/vazirmatn-arabic-700-normal.woff2) format('woff2')}
+  @font-face{font-family:Vazirmatn;font-weight:900;font-display:swap;src:url(fonts/vazirmatn-arabic-900-normal.woff2) format('woff2')}
+</style>
+<style>
+  body { font-family: Vazirmatn, Tahoma, system-ui, sans-serif; background: #17100a;
+    color: #f3e5c3; display: grid; place-items: center;
+    min-height: 100vh; margin: 0; }
+  .card { max-width: 420px; padding: 28px; text-align: center;
+    background: #241708; border: 1px solid #8a6a35; border-radius: 16px; }
+  h1 { font-size: 18px; margin: 0 0 10px; }
+  p { line-height: 1.9; color: #d8c49a; margin: 0 0 18px; }
+  button { background: linear-gradient(180deg, #e8c987, #c9a24f);
+    color: #241708; border: 0; border-radius: 12px; cursor: pointer;
+    font-size: 16px; font-weight: 700; padding: 12px 26px; }
+  #status { margin-top: 14px; min-height: 24px; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <h1 id="title">اجازه‌ی اینجکت به این سایت</h1>
+    <p id="guide"></p>
+    <button id="allow">اجازه و اینجکت</button>
+    <div id="status" role="status"></div>
+  </div>
+  <script src="permission.js"></script>
+</body>
+</html>
