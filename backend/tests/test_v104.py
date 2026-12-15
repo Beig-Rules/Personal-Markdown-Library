@@ -175,10 +175,10 @@ def test_launch_and_shortcut_use_dedicated_profile(client, monkeypatch, tmp_path
     # dashboard URLs carry the rotating session token since v1.0.6).
     assert "--chrome" in content
     assert "127.0.0.1" not in content and "token" not in content
-    # Status reports the dedicated profile; open-extensions-page is
-    # token-guarded and launches chrome://extensions in that profile.
+    # Status reports same-chrome mode; open-extensions-page is
+    # token-guarded and opens chrome://extensions in the user Chrome.
     status = client.get("/api/v1/extension/status").json()
-    assert status["mode"] == "dedicated-profile"
+    assert status["mode"] == "same-chrome"
     assert status["profile"].endswith("chrome-profile")
     assert client.post("/api/v1/extension/open-extensions-page", headers={"x-pml-token": ""}).status_code == 403
     r = client.post("/api/v1/extension/open-extensions-page", headers=HEADERS)
