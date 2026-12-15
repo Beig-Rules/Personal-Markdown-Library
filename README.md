@@ -1,4 +1,40 @@
-# Personal Markdown Library — کتابخانه‌ی شخصی اسناد
+# 📚 Personal Markdown Library
+
+**A local-first library for your scattered Markdown files — explainable Persian/English search, zero account, zero cloud.**
+
+[![Latest release](https://img.shields.io/github/v/release/Beig-Rules/Personal-Markdown-Library)](https://github.com/Beig-Rules/Personal-Markdown-Library/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+[![Stars](https://img.shields.io/github/stars/Beig-Rules/Personal-Markdown-Library?style=social)](https://github.com/Beig-Rules/Personal-Markdown-Library/stargazers)
+
+![Dashboard](docs/screenshot-dashboard.png)
+
+Your Markdown files stay exactly where they are. Personal Markdown Library adds
+a discovery and governance layer on top: a rebuildable SQLite + FTS5 index,
+search that explains *why* each document matched, inbox classification with
+reasons, duplicate / missing / broken-link reports, safe in-app editing,
+backup & restore, and a browser extension that injects a document into any
+web chat. Persian RTL and English, fully offline, no account, no mandatory AI —
+suggestions are local rules with visible reasons, not a black box.
+
+## ⬇️ Download (Windows)
+
+Grab the ready-to-run build from the
+[latest release](https://github.com/Beig-Rules/Personal-Markdown-Library/releases/latest):
+`PersonalMarkdownLibrary.exe` (zero-dependency) or the installer.
+The exe is unsigned, so SmartScreen may ask once: **More info → Run anyway**
+(SHA-256 sums are published with every release).
+
+## ✨ Highlights
+
+- 🔍 **Explainable fa/en search** — every result shows why it matched
+- 🗂️ **Files stay put** — multi-root registry over your existing folders
+- 📥 **Inbox classification** — rule-based suggestions with reasons, you decide
+- 🩺 **Library health** — duplicates, missing files, broken links
+- ✏️ **Safe editing** — in-app editor, backup & restore, first-run wizard
+- 🧩 **Browser extension** — inject a document into any web chat in one click
+- 🌙 **Magical night-library theme** — Persian RTL default + English, light theme included
+
+---
 
 Local-first Markdown library: a discovery and governance layer over scattered
 Markdown folders. Files stay where they are; SQLite + FTS5 is only a rebuildable
@@ -238,7 +274,7 @@ cd frontend && npm test && npm run build
 
 ## License
 
-Not decided yet (decided before public distribution, per DECISIONS.md §9/§11).
+MIT — see `LICENSE`.
 Third-party components and their licences: see `THIRD_PARTY_NOTICES.md`
 (Vazirmatn font under SIL OFL-1.1, React/CodeMirror MIT, pystray LGPL-3.0
 optional tray extra, PyInstaller GPL with bootloader exception).
