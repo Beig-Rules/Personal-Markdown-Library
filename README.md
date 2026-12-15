@@ -4,7 +4,7 @@
 
 [![Latest release](https://img.shields.io/github/v/release/Beig-Rules/Personal-Markdown-Library)](https://github.com/Beig-Rules/Personal-Markdown-Library/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
-[![Stars](https://img.shields.io/github/stars/Beig-Rules/Personal-Markdown-Library?style=social)](https://github.com/Beig-Rules/Personal-Markdown-Library/stargazers)
+[![Stars](https://img.shields.io/github/stars/Beig-Rules/Personal-Markdown-Library?style=social)](https://github.com/Beig-Rules/Personal-Markdown-Library)
 
 ![Dashboard](docs/screenshot-dashboard.png)
 
@@ -278,3 +278,9 @@ MIT — see `LICENSE`.
 Third-party components and their licences: see `THIRD_PARTY_NOTICES.md`
 (Vazirmatn font under SIL OFL-1.1, React/CodeMirror MIT, pystray LGPL-3.0
 optional tray extra, PyInstaller GPL with bootloader exception).
+
+---
+
+© 2026 [Beig-Rules](https://github.com/Beig-Rules) — follow for more Persian/RTL and local-first tools ⭐
+
+ساخته‌شده توسط [Beig-Rules](https://github.com/Beig-Rules) — برای ابزارهای فارسی/راست‌به‌چپ و آفلاین بیشتر دنبالم کنید ⭐
